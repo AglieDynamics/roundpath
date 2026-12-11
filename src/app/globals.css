@@ -1,0 +1,154 @@
+/*
+ * RoundPath brand tokens, ported from the original RoundPath.tech site.
+ * VOICE confident, fast, app-like work tool for founders and investors
+ * COLOUR white ground, navy ink and bands, blue action, cyan-to-purple gradient accent
+ * TYPE Montserrat 700-800 display (matches the wordmark) + Inter text
+ */
+:root {
+  --brand-cyan: #00c6ff;
+  --brand-blue: #0052ff;
+  --brand-purple: #8a2be2;
+  --brand-navy: #0f172a;
+  --brand-gradient: linear-gradient(135deg, var(--brand-cyan) 0%, var(--brand-blue) 50%, var(--brand-purple) 100%);
+
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0b1020);
+  --ink: light-dark(#0f172a, #e8ecf6);
+  --mute: light-dark(#475569, #a3adc4);
+  --line: light-dark(#e2e8f0, #1f2940);
+  --zone: light-dark(#f8fafc, #111a2e);
+  --card: light-dark(#ffffff, #0e1526);
+  --acc: light-dark(#0052ff, #5b8cff);
+  --ok: light-dark(#047857, #34d399);
+  --warn: light-dark(#b45309, #fbbf24);
+  --danger: light-dark(#b91c1c, #f87171);
+  --shadow: 0 1px 2px rgb(12 15 26 / 6%), 0 12px 32px -16px rgb(12 15 26 / 22%);
+
+  --font-display: var(--font-montserrat), "Montserrat", system-ui, sans-serif;
+  --font-text: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --wrap: 1240px;
+  --gutter: max(4vw, 16px);
+  --header-h: 64px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html {
+  scroll-padding-top: calc(var(--header-h) + 16px);
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.55 var(--font-text);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 0;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--acc);
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.wrap {
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-navy);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus-visible {
+  top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
