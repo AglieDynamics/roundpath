@@ -1,0 +1,75 @@
+import Image from "next/image";
+import Link from "next/link";
+import { PLANS } from "@/lib/plans";
+import { listWorkspaces, requireWorkspace } from "@/lib/session";
+import { NavTabs, type NavItem } from "./NavTabs";
+import { UserMenu } from "./UserMenu";
+import s from "./app.module.css";
+
+function navFor(slug: string, kind: "founder" | "investor"): NavItem[] {
+  const base = `/w/${slug}`;
+  if (kind === "founder") {
+    return [
+      { href: `${base}/raise`, label: "Pipeline", exact: true },
+      { href: `${base}/raise/decks`, label: "Decks and links" },
+      { href: `${base}/raise/submissions`, label: "Submissions" },
+      { href: `${base}/raise/tasks`, label: "Tasks" },
+      { href: "/match", label: "Match" },
+      { href: `${base}/settings`, label: "Settings" },
+    ];
+  }
+  return [
+    { href: base, label: "Overview", exact: true },
+    { href: "/match", label: "Match" },
+    { href: `${base}/settings`, label: "Settings" },
+  ];
+}
+
+export async function WorkspaceTopbar({ slug }: { slug: string }) {
+  const ctx = await requireWorkspace(slug);
+  const workspaces = await listWorkspaces(ctx.user.id);
+  const { access, workspace } = ctx;
+
+  const planLabel =
+    access.mode === "read_only"
+      ? "Read-only"
+      : access.trial
+        ? `${PLANS[access.trial.plan].name} trial · ${access.trial.daysLeft} day${access.trial.daysLeft === 1 ? "" : "s"} left`
+        : PLANS[access.plan].name;
+  const planClass = [s.plan, access.mode === "full" ? s.planPaid : "", access.mode === "read_only" || access.status === "past_due" ? s.planWarn : ""]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <div className={`wrap ${s.topRow}`}>
+      <Link href="/" className={s.mark} aria-label="RoundPath home">
+        <Image src="/brand/mark.png" alt="" width={28} height={28} />
+      </Link>
+      <details className={s.menu}>
+        <summary aria-label={`Workspace: ${workspace.name}. Switch workspace`}>
+          <span>{workspace.name}</span>
+          <span className={s.kind}>{workspace.kind === "founder" ? "Raise" : "Portfolio"}</span>
+        </summary>
+        <div className={s.panel}>
+          <div className={s.panelLabel}>Your workspaces</div>
+          {workspaces.map((w) => (
+            <Link key={w.id} href={`/w/${w.slug}`} aria-current={w.id === workspace.id ? "true" : undefined}>
+              {w.name}
+              <span className={s.kind}>{w.kind === "founder" ? "Raise" : "Portfolio"}</span>
+            </Link>
+          ))}
+          <div className={s.divider} />
+          <Link href="/onboarding">New workspace</Link>
+        </div>
+      </details>
+      <NavTabs items={navFor(workspace.slug, workspace.kind)} />
+      <div className={s.right}>
+        <Link href={`/w/${workspace.slug}/settings/billing`} className={planClass} aria-label={`Plan: ${planLabel}. Open billing`}>
+          <i aria-hidden="true" />
+          <span className={s.planLabel}>{planLabel}</span>
+        </Link>
+        <UserMenu name={ctx.user.name} email={ctx.user.email} />
+      </div>
+    </div>
+  );
+}

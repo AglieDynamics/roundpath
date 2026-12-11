@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { checkUpload, matchesSignature, UploadRejected } from "./upload-rules";
+
+const bytes = (s: string | number[]) => (typeof s === "string" ? new TextEncoder().encode(s) : Uint8Array.from(s));
+
+describe("checkUpload", () => {
+  it("accepts a PDF deck under 50 MB", () => {
+    expect(() => checkUpload("deck", "application/pdf", 12 * 1024 ** 2)).not.toThrow();
+  });
+  it("rejects the wrong type, empty files and oversize files", () => {
+    expect(() => checkUpload("deck", "image/png", 1000)).toThrow(UploadRejected);
+    expect(() => checkUpload("deck", "application/pdf", 0)).toThrow(UploadRejected);
+    expect(() => checkUpload("deck", "application/pdf", 51 * 1024 ** 2)).toThrow(/too large/);
+  });
+  it("allows spreadsheets in evaluation orders up to 200 MB", () => {
+    const xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    expect(() => checkUpload("order_input", xlsx, 150 * 1024 ** 2)).not.toThrow();
+  });
+});
+
+describe("matchesSignature", () => {
+  it("recognises PDF, Office (ZIP), PNG and JPEG headers", () => {
+    expect(matchesSignature("application/pdf", bytes("%PDF-1.7"))).toBe(true);
+    expect(matchesSignature("application/pdf", bytes("<html>  "))).toBe(false);
+    expect(
+      matchesSignature("application/vnd.openxmlformats-officedocument.wordprocessingml.document", bytes([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0])),
+    ).toBe(true);
+    expect(matchesSignature("image/png", bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+    expect(matchesSignature("image/jpeg", bytes([0xff, 0xd8, 0xff, 0xe0]))).toBe(true);
+  });
+  it("lets types without a known signature through", () => {
+    expect(matchesSignature("text/csv", bytes("a,b,c\n"))).toBe(true);
+  });
+});

@@ -1,0 +1,274 @@
+/* Signed-in app shell. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.topRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+}
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.mark:hover {
+  background: var(--zone);
+}
+.menu {
+  position: relative;
+}
+.menu > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 15px;
+  max-width: 260px;
+}
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+.menu > summary:hover {
+  background: var(--zone);
+}
+.menu > summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kind {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 260px;
+  max-width: min(340px, 90vw);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px -12px rgb(15 23 42 / 30%);
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+  z-index: 40;
+}
+.panelRight {
+  composes: panel;
+  left: auto;
+  right: 0;
+}
+.panel a,
+.panel button,
+.panelRight a,
+.panelRight button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+.panel a:hover,
+.panel button:hover,
+.panelRight a:hover,
+.panelRight button:hover {
+  background: var(--zone);
+}
+.panel a[aria-current="true"] {
+  color: var(--acc);
+  font-weight: 600;
+}
+.panelLabel {
+  padding: 8px 10px 4px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+.divider {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}
+.nav {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--mute);
+  font-weight: 500;
+  font-size: 14.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav a:hover {
+  color: var(--ink);
+  background: var(--zone);
+}
+.nav a[aria-current="page"] {
+  color: var(--acc);
+  background: var(--zone);
+  font-weight: 600;
+}
+.right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.plan i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.planPaid i {
+  background: var(--brand-gradient);
+}
+.planWarn {
+  border-color: color-mix(in srgb, var(--warn) 50%, transparent);
+  color: var(--warn);
+}
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--brand-gradient);
+  color: #fff;
+  font: 700 13px var(--font-display);
+}
+.main {
+  padding-block: 28px 72px;
+}
+.onboard {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 48px 16px 72px;
+  display: grid;
+  gap: 24px;
+}
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.kinds legend {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.kindCard {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  background: var(--card);
+}
+.kindCard:has(input:checked) {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 1px var(--acc);
+}
+.kindCard b {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.kindCard input {
+  accent-color: var(--acc);
+  width: 18px;
+  height: 18px;
+}
+.kindCard span {
+  font-size: 14px;
+  color: var(--mute);
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.formStack {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 760px) {
+  .topRow {
+    flex-wrap: wrap;
+    padding-top: 8px;
+    gap: 6px 10px;
+  }
+  .nav {
+    order: 3;
+    flex: 1 0 100%;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 calc(var(--gutter) - 12px) 6px;
+  }
+  .planLabel {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .kinds,
+  .grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.lead {
+  margin-top: 8px;
+  color: var(--mute);
+}
