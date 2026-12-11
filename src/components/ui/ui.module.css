@@ -1,0 +1,410 @@
+/* Shared app UI. Brand tokens come from globals.css. */
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 14.5px;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.primary {
+  background: var(--brand-gradient);
+  color: #fff;
+}
+.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.secondary {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.secondary:hover:not(:disabled) {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+.ghost {
+  background: transparent;
+  color: var(--acc);
+}
+.ghost:hover:not(:disabled) {
+  background: var(--zone);
+}
+.danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.small {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13.5px;
+}
+
+/* ---------- fields ---------- */
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.control {
+  font-weight: 400;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  width: 100%;
+}
+.control:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 0;
+  border-color: var(--acc);
+}
+textarea.control {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.control[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.hint {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mute);
+}
+.error {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--danger);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--acc);
+}
+
+/* ---------- layout ---------- */
+.pageHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-bottom: 20px;
+}
+.pageHeader h1 {
+  font-size: clamp(24px, 2.6vw, 32px);
+}
+.pageHeader p {
+  margin-top: 6px;
+  color: var(--mute);
+  max-width: 68ch;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 18px;
+}
+.card h2 {
+  font-size: 17px;
+  margin-bottom: 12px;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+.kpi {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--card);
+}
+.kpi b {
+  display: block;
+  font: 800 22px var(--font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kpi span {
+  font-size: 13px;
+  color: var(--mute);
+}
+
+/* ---------- pills ---------- */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--zone);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.toneOk {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+.toneWarn {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+.toneDanger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.toneAccent {
+  color: var(--acc);
+  border-color: color-mix(in srgb, var(--acc) 40%, transparent);
+  background: color-mix(in srgb, var(--acc) 8%, transparent);
+}
+
+/* ---------- states ---------- */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 36px 20px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--mute);
+}
+.empty b {
+  color: var(--ink);
+  font: 700 17px var(--font-display);
+}
+.empty p {
+  max-width: 52ch;
+}
+.empty .actions {
+  margin-top: 6px;
+  justify-content: center;
+}
+.alert {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 14.5px;
+  border: 1px solid var(--line);
+  background: var(--zone);
+}
+.alertError {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.alertWarn {
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: color-mix(in srgb, var(--warn) 9%, transparent);
+}
+.alertOk {
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+  background: color-mix(in srgb, var(--ok) 8%, transparent);
+}
+.skeleton {
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--zone) 0%, var(--line) 50%, var(--zone) 100%);
+  background-size: 200% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* ---------- soft wall ---------- */
+.wall {
+  display: grid;
+  gap: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px;
+  background: var(--card);
+}
+.wallHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+}
+.wallHead h2 {
+  font-size: 20px;
+}
+.wallHead p {
+  margin-top: 6px;
+  color: var(--mute);
+  max-width: 60ch;
+}
+.wallPreview {
+  position: relative;
+  max-height: 360px;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+.wallPreview::after {
+  content: "";
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(transparent, var(--card));
+  pointer-events: none;
+}
+
+/* ---------- dialog ---------- */
+.dialog {
+  border: 0;
+  border-radius: 16px;
+  padding: 0;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px);
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgb(15 23 42 / 35%);
+}
+.dialog::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+.dialogBody {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+.dialogHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.dialogHead h2 {
+  font-size: 19px;
+}
+.close {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.close:hover {
+  background: var(--zone);
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  .dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .dialogBody {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- tables ---------- */
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.table th {
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--mute);
+  font-weight: 600;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--zone);
+  white-space: nowrap;
+}
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.table tr:last-child td {
+  border-bottom: 0;
+}
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- spacing helpers ---------- */
+.stack {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.stackTight {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
