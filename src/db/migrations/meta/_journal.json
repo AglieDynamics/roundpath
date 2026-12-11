@@ -15,6 +15,13 @@
       "when": 1796989194585,
       "tag": "0001_access_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796995723290,
+      "tag": "0002_two_factor_lockout",
+      "breakpoints": true
     }
   ]
 }
