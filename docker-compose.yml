@@ -1,0 +1,23 @@
+# Local services for development. Postgres comes from the host (Homebrew) via DATABASE_URL.
+# Storage: SeaweedFS speaks the S3 API, so the app talks to it exactly as to AWS S3 or R2.
+# Create the bucket once with `pnpm dev:storage`.
+services:
+  storage:
+    image: chrislusf/seaweedfs:3.97
+    command: >
+      server -dir=/data -ip.bind=0.0.0.0 -volume.max=0 -master.volumeSizeLimitMB=1024
+      -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -s3.allowedOrigins=http://localhost:3000
+    ports:
+      - "8333:8333"
+    volumes:
+      - storage-data:/data
+      - ./infra/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  storage-data:

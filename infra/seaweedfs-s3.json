@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "roundpath-dev",
+      "credentials": [{ "accessKey": "roundpath", "secretKey": "roundpath-dev-only" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
