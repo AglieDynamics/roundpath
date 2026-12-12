@@ -79,7 +79,13 @@ export const workspaceInvites = pgTable(
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("invites_workspace_idx").on(t.workspaceId)],
+  (t) => [
+    index("invites_workspace_idx").on(t.workspaceId),
+    // One open invite per email per workspace; resending refreshes it.
+    uniqueIndex("invites_open_email_idx")
+      .on(t.workspaceId, sql`lower(${t.email})`)
+      .where(sql`${t.acceptedAt} is null`),
+  ],
 );
 
 /**
@@ -234,7 +240,10 @@ export const tasks = pgTable(
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("tasks_workspace_due_idx").on(t.workspaceId, t.dueDate)],
+  (t) => [
+    index("tasks_workspace_due_idx").on(t.workspaceId, t.dueDate),
+    index("tasks_related_idx").on(t.workspaceId, t.relatedType, t.relatedId),
+  ],
 );
 
 /** Pre-launch early-access requests from the landing page. One row per email and side. */

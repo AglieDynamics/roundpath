@@ -128,6 +128,8 @@ export const matchProfiles = pgTable("match_profiles", {
   roundSizeUsd: amount("round_size_usd"),
   keywords: text("keywords"),
   investorTypes: text("investor_types"),
+  /** Match's "only firms with stage or sector data" filter. */
+  onlyWithData: boolean("only_with_data").notNull().default(true),
   workspaceId: uuid("workspace_id"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

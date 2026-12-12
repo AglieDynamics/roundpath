@@ -160,7 +160,7 @@ export const decks = pgTable(
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("decks_version_idx").on(t.workspaceId, t.version)],
+  (t) => [uniqueIndex("decks_version_idx").on(t.workspaceId, t.version), uniqueIndex("decks_file_idx").on(t.fileId)],
 );
 
 /** A tracked deck link, one per recipient. The slug is the bearer capability in the URL. */
@@ -187,7 +187,7 @@ export const deckLinks = pgTable(
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("deck_links_workspace_idx").on(t.workspaceId)],
+  (t) => [index("deck_links_workspace_idx").on(t.workspaceId), index("deck_links_investor_idx").on(t.raiseInvestorId)],
 );
 
 /** One viewing session of a tracked link. pageMs maps page number to milliseconds viewed. */
@@ -208,7 +208,10 @@ export const deckLinkViews = pgTable(
     ip: text("ip"),
     userAgent: text("user_agent"),
   },
-  (t) => [index("deck_link_views_link_idx").on(t.linkId, t.startedAt)],
+  (t) => [
+    index("deck_link_views_link_idx").on(t.linkId, t.startedAt),
+    index("deck_link_views_visitor_idx").on(t.linkId, t.visitorId, t.lastSeenAt),
+  ],
 );
 
 /** Submissions to fund portals, accelerators and investor forms. */
