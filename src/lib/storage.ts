@@ -17,6 +17,10 @@ function s3(): S3Client {
     region: env.S3_REGION,
     forcePathStyle: env.S3_FORCE_PATH_STYLE,
     credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY },
+    // Presigned PUTs are filled by the browser, so the SDK can't know the body's checksum.
+    // Left at the default, it signs the checksum of an empty body and S3/R2 reject the upload.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
   });
   return client;
 }
