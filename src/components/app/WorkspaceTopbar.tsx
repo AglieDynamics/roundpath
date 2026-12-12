@@ -15,6 +15,7 @@ function navFor(slug: string, kind: "founder" | "investor"): NavItem[] {
       { href: `${base}/raise/data-room`, label: "Data room" },
       { href: `${base}/raise/submissions`, label: "Submissions" },
       { href: `${base}/raise/tasks`, label: "Tasks" },
+      { href: `${base}/raise/evaluations`, label: "Evaluations" },
       { href: `${base}/raise/listing`, label: "Listing" },
       { href: "/match", label: "Match" },
       { href: `${base}/settings`, label: "Settings" },
