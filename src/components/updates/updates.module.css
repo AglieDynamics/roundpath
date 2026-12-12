@@ -1,0 +1,107 @@
+/* Public founder update form (/u/[slug]). Brand tokens come from globals.css. */
+
+.frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--zone);
+  color: var(--ink);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px var(--gutter);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--mute);
+}
+.bar img {
+  flex: none;
+  border-radius: 6px;
+}
+.bar p {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.main {
+  display: grid;
+  justify-items: center;
+  padding: clamp(16px, 4vw, 40px) var(--gutter) 56px;
+}
+.panel {
+  display: grid;
+  gap: 18px;
+  width: min(680px, 100%);
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.intro {
+  display: grid;
+  gap: 8px;
+}
+.intro h1 {
+  font-size: clamp(22px, 3vw, 28px);
+}
+.intro p {
+  color: var(--mute);
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.fieldset {
+  display: grid;
+  gap: 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+  padding: 16px 0 0;
+}
+.fieldset legend {
+  font-size: 14px;
+  font-weight: 600;
+  padding-right: 8px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.actions p {
+  font-size: 13px;
+  color: var(--mute);
+  max-width: 46ch;
+}
+.done {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+@media (max-width: 560px) {
+  .grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .actions button {
+    width: 100%;
+  }
+}

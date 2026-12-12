@@ -1,0 +1,114 @@
+/* Fund page: per-vehicle metrics, drill-downs, charts and the ledger. Tokens from globals.css. */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.tabs a:hover {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+.tabs a[aria-current="page"] {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 10%, transparent);
+  color: var(--acc);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 12px 14px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.tileLabel {
+  font-size: 13px;
+  color: var(--mute);
+}
+/* Large standalone figures keep proportional digits. */
+.tileValue {
+  font: 700 24px/1.15 var(--font-text);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.tileSub {
+  font-size: 12.5px;
+  color: var(--mute);
+}
+.tile button {
+  justify-self: start;
+  margin-left: -12px;
+}
+
+.method {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--mute);
+}
+.method summary {
+  width: fit-content;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--acc);
+  cursor: pointer;
+}
+.method ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.formula {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--zone);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.formula b {
+  color: var(--ink);
+}
+.inputs {
+  display: grid;
+  gap: 14px;
+  max-height: min(60dvh, 560px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.inputs h3 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.in {
+  color: var(--ok);
+}
+.out {
+  color: var(--ink);
+}
