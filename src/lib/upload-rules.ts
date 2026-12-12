@@ -3,6 +3,8 @@
 /** Upload rules per purpose. Types are checked by MIME and, where possible, file signature. */
 export const UPLOAD_RULES = {
   deck: { types: ["application/pdf"], maxBytes: 50 * 1024 ** 2, label: "PDF up to 50 MB" },
+  /** Decks founders attach to a pitch-form application; stored in the investor's workspace. */
+  application_deck: { types: ["application/pdf"], maxBytes: 50 * 1024 ** 2, label: "PDF up to 50 MB" },
   data_room: {
     types: [
       "application/pdf",

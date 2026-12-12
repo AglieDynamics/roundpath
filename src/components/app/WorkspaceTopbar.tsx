@@ -24,6 +24,7 @@ function navFor(slug: string, kind: "founder" | "investor"): NavItem[] {
   return [
     { href: `${base}/portfolio`, label: "Home", exact: true },
     { href: `${base}/portfolio/deals`, label: "Deals" },
+    { href: `${base}/portfolio/applications`, label: "Applications" },
     { href: `${base}/portfolio/sourcing`, label: "Sourcing" },
     { href: `${base}/portfolio/companies`, label: "Companies" },
     { href: `${base}/portfolio/positions`, label: "Positions" },
