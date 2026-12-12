@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PortfolioWall } from "@/components/portfolio/deals/PortfolioWall";
+import { FundTiles } from "@/components/portfolio/home/FundTiles";
 import { AwaitingAction, LateUpdates, StageStrip } from "@/components/portfolio/home/HomePanels";
 import s from "@/components/portfolio/home/home.module.css";
 import { ButtonLink } from "@/components/ui/Button";
@@ -9,6 +10,7 @@ import { ReadOnlyBanner } from "@/components/ui/SoftWall";
 import { EmptyState, PageSkeleton } from "@/components/ui/States";
 import { canView } from "@/lib/entitlements";
 import { isoDate } from "@/lib/format";
+import { loadVehicleMetrics } from "@/lib/portfolio/fund";
 import { loadPortfolioHome } from "@/lib/portfolio/home";
 import { requireWorkspace } from "@/lib/session";
 
@@ -38,7 +40,7 @@ async function PortfolioHome({ params }: { params: Promise<{ slug: string }> }) 
   }
 
   const today = isoDate(new Date());
-  const home = await loadPortfolioHome(ctx.workspace.id, today);
+  const [home, books] = await Promise.all([loadPortfolioHome(ctx.workspace.id, today), loadVehicleMetrics(ctx.workspace.id, today)]);
 
   return (
     <>
@@ -76,6 +78,7 @@ async function PortfolioHome({ params }: { params: Promise<{ slug: string }> }) 
           <AwaitingAction slug={slug} deals={home.awaiting} today={today} />
           <LateUpdates slug={slug} companies={home.lateUpdates} />
         </div>
+        <FundTiles slug={slug} books={books} />
       </Stack>
     </>
   );

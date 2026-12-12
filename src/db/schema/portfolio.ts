@@ -219,7 +219,14 @@ export const positions = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("positions_vehicle_idx").on(t.vehicleId), index("positions_company_idx").on(t.companyId)],
+  (t) => [
+    index("positions_vehicle_idx").on(t.vehicleId),
+    index("positions_company_idx").on(t.companyId),
+    // A SAFE or note converts once.
+    uniqueIndex("positions_converted_from_idx")
+      .on(t.convertedFromId)
+      .where(sql`${t.convertedFromId} is not null`),
+  ],
 );
 
 /** Mark history. Marks are appended, never overwritten. */
@@ -262,6 +269,8 @@ export const companyUpdates = pgTable(
     asks: text("asks"),
     submittedByEmail: text("submitted_by_email"),
     submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Last edit by the submitter (submittedAt stays the first send, which bounds the edit window). */
+    updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("company_updates_period_idx").on(t.companyId, t.period)],
 );
@@ -332,7 +341,7 @@ export const cashFlows = pgTable(
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("cash_flows_vehicle_idx").on(t.vehicleId, t.flowDate)],
+  (t) => [index("cash_flows_vehicle_idx").on(t.vehicleId, t.flowDate), index("cash_flows_position_idx").on(t.positionId)],
 );
 
 /** Editable LP letter template with {{placeholders}}. */

@@ -43,6 +43,13 @@
       "when": 1797116517469,
       "tag": "0005_portfolio_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797116910812,
+      "tag": "0006_holdings_indexes",
+      "breakpoints": true
     }
   ]
 }

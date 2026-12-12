@@ -4,7 +4,9 @@ import { getDb } from "@/db";
 import { companyUpdates, portfolioCompanies } from "@/db/schema";
 import type { DealStage } from "@/lib/taxonomy";
 import { loadDealCards, type DealCard } from "./deals";
-import { dealsAwaitingAction, isUpdateOverdue, stageCounts } from "./home-rules";
+import { isoDate } from "@/lib/format";
+import { dealsAwaitingAction, stageCounts } from "./home-rules";
+import { updateStatus } from "./updates-rules";
 
 export type LateCompany = { id: string; name: string; latestPeriod: string | null };
 
@@ -15,7 +17,7 @@ export type PortfolioHome = {
   lateUpdates: LateCompany[];
 };
 
-/** Portfolio companies with updates on whose monthly update hasn't arrived. */
+/** Portfolio companies whose monthly update is overdue, by the same rule as the Companies page. */
 async function loadLateUpdates(workspaceId: string, today: string): Promise<LateCompany[]> {
   const rows = await getDb()
     .select({
@@ -30,7 +32,9 @@ async function loadLateUpdates(workspaceId: string, today: string): Promise<Late
     .where(eq(portfolioCompanies.workspaceId, workspaceId))
     .groupBy(portfolioCompanies.id)
     .orderBy(asc(portfolioCompanies.name));
-  return rows.filter((c) => isUpdateOverdue(c, today)).map(({ id, name, latestPeriod }) => ({ id, name, latestPeriod }));
+  return rows
+    .filter((c) => updateStatus({ updatesEnabled: c.updatesEnabled, addedOn: isoDate(c.createdAt), latestPeriod: c.latestPeriod }, today) === "overdue")
+    .map(({ id, name, latestPeriod }) => ({ id, name, latestPeriod }));
 }
 
 /** Pipeline counts, deals needing action this week and late founder updates. `today` is YYYY-MM-DD. */

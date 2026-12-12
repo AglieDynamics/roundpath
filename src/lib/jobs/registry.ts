@@ -4,6 +4,7 @@ import { sendEmail } from "@/lib/email";
 import { submissionJobHandlers } from "@/lib/raise/submission-jobs";
 import { taskJobHandlers } from "@/lib/raise/tasks-jobs";
 import { sourcingJobHandlers } from "@/lib/portfolio/sourcing-jobs";
+import { updatesJobHandlers } from "@/lib/portfolio/updates-jobs";
 import type { JobRegistry } from "./queue";
 
 const emailPayload = z.object({
@@ -21,4 +22,5 @@ export const jobRegistry: JobRegistry = {
   ...submissionJobHandlers,
   ...taskJobHandlers,
   ...sourcingJobHandlers,
+  ...updatesJobHandlers,
 };

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/Layout";
 import { integer } from "@/lib/format";
 import type { DealCard } from "@/lib/portfolio/deals";
-import { periodLabel } from "@/lib/portfolio/home-rules";
+import { periodLabel } from "@/lib/portfolio/updates-rules";
 import type { LateCompany } from "@/lib/portfolio/home";
 import { dueStatus } from "@/lib/raise/due";
 import { DEAL_STAGE_LABEL, DEAL_STAGES, type DealStage } from "@/lib/taxonomy";
