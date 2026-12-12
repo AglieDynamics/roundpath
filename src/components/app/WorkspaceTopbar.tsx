@@ -12,15 +12,21 @@ function navFor(slug: string, kind: "founder" | "investor"): NavItem[] {
     return [
       { href: `${base}/raise`, label: "Pipeline", exact: true },
       { href: `${base}/raise/decks`, label: "Decks and links" },
+      { href: `${base}/raise/data-room`, label: "Data room" },
       { href: `${base}/raise/submissions`, label: "Submissions" },
       { href: `${base}/raise/tasks`, label: "Tasks" },
+      { href: `${base}/raise/listing`, label: "Listing" },
       { href: "/match", label: "Match" },
       { href: `${base}/settings`, label: "Settings" },
     ];
   }
   return [
-    { href: base, label: "Overview", exact: true },
-    { href: "/match", label: "Match" },
+    { href: `${base}/portfolio`, label: "Home", exact: true },
+    { href: `${base}/portfolio/deals`, label: "Deals" },
+    { href: `${base}/portfolio/sourcing`, label: "Sourcing" },
+    { href: `${base}/portfolio/companies`, label: "Companies" },
+    { href: `${base}/portfolio/positions`, label: "Positions" },
+    { href: `${base}/portfolio/fund`, label: "Fund" },
     { href: `${base}/settings`, label: "Settings" },
   ];
 }
