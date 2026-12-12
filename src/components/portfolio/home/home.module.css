@@ -1,0 +1,128 @@
+/* Portfolio home: pipeline by stage, deals awaiting action, late founder updates. */
+
+.section {
+  display: grid;
+  gap: 10px;
+}
+.section h2 {
+  font-size: 20px;
+}
+.stages {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stage {
+  display: grid;
+  gap: 2px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+}
+.stage:hover {
+  border-color: var(--acc);
+}
+.stage b {
+  font: 800 24px / 1.1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.stage span {
+  font-size: 13px;
+  color: var(--mute);
+}
+.stageClosed b {
+  color: var(--ok);
+}
+.stagePassed b {
+  color: var(--mute);
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.cardHead h2 {
+  font-size: 17px;
+}
+.cardHead a,
+.rowLink {
+  display: inline-block;
+  padding-block: 10px;
+  margin-block: -10px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.cardHead a {
+  font-size: 14px;
+}
+.cardHead a:hover,
+.rowLink:hover {
+  text-decoration: underline;
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.rows li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.rows small {
+  display: block;
+  color: var(--mute);
+  font-size: 13px;
+}
+.due {
+  white-space: nowrap;
+  color: var(--mute);
+  font-size: 13px;
+  text-align: right;
+}
+.overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+.muted {
+  color: var(--mute);
+  font-size: 14px;
+}
+
+@media (max-width: 960px) {
+  .stages {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
