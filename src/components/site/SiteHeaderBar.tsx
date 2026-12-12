@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import s from "./site.module.css";
 
 const NAV = [
@@ -13,6 +13,26 @@ const NAV = [
   { href: "/#pricing", label: "Pricing" },
 ] as const;
 
+/**
+ * The tool links, marking the current page. Reading the path is request data on dynamic
+ * routes, so this renders inside Suspense; the fallback is the same links, unmarked.
+ */
+function NavLinks({ onNavigate }: { onNavigate: () => void }) {
+  const pathname = usePathname();
+  return <Links pathname={pathname} onNavigate={onNavigate} />;
+}
+
+function Links({ pathname, onNavigate }: { pathname: string | null; onNavigate: () => void }) {
+  return NAV.map((item) => {
+    const active = pathname !== null && (pathname === item.href || pathname.startsWith(`${item.href}/`));
+    return (
+      <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={onNavigate}>
+        {item.label}
+      </Link>
+    );
+  });
+}
+
 /** Matches the CSS breakpoint where the links leave the menu panel. */
 const DESKTOP_QUERY = "(min-width: 901px)";
 
@@ -21,7 +41,6 @@ const DESKTOP_QUERY = "(min-width: 901px)";
  * the menu button. `account` is the sign-in or workspace link, rendered on the server.
  */
 export function SiteHeaderBar({ account }: { account: ReactNode }) {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -64,14 +83,9 @@ export function SiteHeaderBar({ account }: { account: ReactNode }) {
           </span>
         </Link>
         <nav id="site-menu" className={s.nav} aria-label="Investor tools">
-          {NAV.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={close}>
-                {item.label}
-              </Link>
-            );
-          })}
+          <Suspense fallback={<Links pathname={null} onNavigate={close} />}>
+            <NavLinks onNavigate={close} />
+          </Suspense>
         </nav>
         <div className={s.account}>{account}</div>
         <button

@@ -41,7 +41,9 @@ export class AuthorizationError extends Error {
 }
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const result = await getAuth().api.getSession({ headers: await headers() });
+  // Read the request first: it marks the caller as dynamic before anything touches config.
+  const requestHeaders = await headers();
+  const result = await getAuth().api.getSession({ headers: requestHeaders });
   if (!result) return null;
   const u = result.user;
   return { id: u.id, name: u.name, email: u.email, twoFactorEnabled: Boolean(u.twoFactorEnabled) };
