@@ -7,13 +7,18 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { scrollToTop } from "./scroll";
 import s from "./landing.module.css";
 
-const NAV = [
-  { href: "#workspaces", label: "Workspaces" },
+/** Section anchors on this page. */
+const SECTIONS = [
   { href: "#raise", label: "Raise CRM" },
   { href: "#evaluations", label: "Evaluations" },
   { href: "#portfolio", label: "Portfolio" },
   { href: "#pricing", label: "Pricing" },
-  { href: "#roadmap", label: "Roadmap" },
+];
+
+/** The free investor tools, on their own pages. */
+const TOOLS = [
+  { href: "/match", label: "Match" },
+  { href: "/directory", label: "Directory" },
 ];
 
 export function SiteHeader() {
@@ -65,7 +70,12 @@ export function SiteHeader() {
           </span>
         </Link>
         <nav id="site-menu" className={s.nav} aria-label="Sections">
-          {NAV.map((item) => (
+          {TOOLS.map((item) => (
+            <Link key={item.href} href={item.href}>
+              {item.label}
+            </Link>
+          ))}
+          {SECTIONS.map((item) => (
             <a key={item.href} href={item.href} onClick={() => setOpen(false)}>
               {item.label}
             </a>

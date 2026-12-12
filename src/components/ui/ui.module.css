@@ -364,6 +364,8 @@ textarea.control {
 
 /* ---------- tables ---------- */
 .tableWrap {
+  /* Contains absolutely positioned descendants (e.g. visually hidden labels) in the scroll box. */
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius);
