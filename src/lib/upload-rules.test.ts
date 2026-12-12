@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkUpload, matchesSignature, UploadRejected } from "./upload-rules";
+import { acceptFor, checkUpload, contentTypeOf, matchesSignature, UploadRejected } from "./upload-rules";
 
 const bytes = (s: string | number[]) => (typeof s === "string" ? new TextEncoder().encode(s) : Uint8Array.from(s));
 
@@ -30,5 +30,22 @@ describe("matchesSignature", () => {
   });
   it("lets types without a known signature through", () => {
     expect(matchesSignature("text/csv", bytes("a,b,c\n"))).toBe(true);
+  });
+});
+
+describe("contentTypeOf and acceptFor", () => {
+  it("uses the browser's type, else the file extension", () => {
+    expect(contentTypeOf({ name: "model.xlsx", type: "" })).toBe(
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    expect(contentTypeOf({ name: "deck.PDF", type: "" })).toBe("application/pdf");
+    expect(contentTypeOf({ name: "notes.txt", type: "text/plain" })).toBe("text/plain");
+    expect(contentTypeOf({ name: "archive.zip", type: "" })).toBe("application/octet-stream");
+  });
+  it("lists types and extensions for a file input", () => {
+    const accept = acceptFor("deal_document").split(",");
+    expect(accept).toContain("application/pdf");
+    expect(accept).toContain(".pptx");
+    expect(acceptFor("deck").split(",")).toEqual(["application/pdf", ".pdf"]);
   });
 });

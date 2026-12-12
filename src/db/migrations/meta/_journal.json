@@ -36,6 +36,13 @@
       "when": 1797093591115,
       "tag": "0004_auth_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797116517469,
+      "tag": "0005_portfolio_indexes",
+      "breakpoints": true
     }
   ]
 }

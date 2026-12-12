@@ -18,6 +18,19 @@ export const UPLOAD_RULES = {
     maxBytes: 100 * 1024 ** 2,
     label: "PDF, Excel, Word, PowerPoint, CSV or image, up to 100 MB",
   },
+  deal_document: {
+    types: [
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "text/csv",
+      "image/png",
+      "image/jpeg",
+    ],
+    maxBytes: 100 * 1024 ** 2,
+    label: "PDF, Excel, Word, PowerPoint, CSV or image, up to 100 MB",
+  },
   order_input: {
     types: [
       "application/pdf",
@@ -67,4 +80,31 @@ export function checkUpload(purpose: UploadPurpose, contentType: string, sizeByt
 export function matchesSignature(contentType: string, head: Uint8Array): boolean {
   const check = SIGNATURES[contentType];
   return check ? check(head) : true;
+}
+
+const MIME_BY_EXTENSION: Record<string, string> = {
+  pdf: "application/pdf",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  csv: "text/csv",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+};
+
+/** A file's MIME type, falling back to its extension when the browser reports none. */
+export function contentTypeOf(file: { name: string; type: string }): string {
+  if (file.type) return file.type;
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return MIME_BY_EXTENSION[ext] ?? "application/octet-stream";
+}
+
+/** An `accept` attribute value for a file input, from an upload rule's types. */
+export function acceptFor(purpose: UploadPurpose): string {
+  const types = UPLOAD_RULES[purpose].types as readonly string[];
+  const extensions = Object.entries(MIME_BY_EXTENSION)
+    .filter(([, mime]) => types.includes(mime))
+    .map(([ext]) => `.${ext}`);
+  return [...types, ...extensions].join(",");
 }

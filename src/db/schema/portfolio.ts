@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   date,
@@ -83,7 +84,13 @@ export const deals = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("deals_workspace_stage_idx").on(t.workspaceId, t.stage)],
+  (t) => [
+    index("deals_workspace_stage_idx").on(t.workspaceId, t.stage),
+    // A listed startup is added to an investor's pipeline at most once.
+    uniqueIndex("deals_listing_idx")
+      .on(t.workspaceId, t.sourceListingWorkspaceId)
+      .where(sql`${t.sourceListingWorkspaceId} is not null`),
+  ],
 );
 
 export const dealDocuments = pgTable(

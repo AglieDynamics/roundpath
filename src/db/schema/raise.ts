@@ -340,7 +340,7 @@ export const listings = pgTable("listings", {
   published: boolean("published").notNull().default(false),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   updatedAt: updatedAt(),
-});
+}, (t) => [index("listings_published_idx").on(t.published, t.publishedAt)]);
 
 /** Investors hide listings from their own sourcing feed. */
 export const listingHides = pgTable(
