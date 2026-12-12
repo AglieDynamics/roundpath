@@ -1,0 +1,207 @@
+/* Public deck viewer (/d/[slug]). Brand tokens come from globals.css. */
+
+.shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  background: var(--zone);
+  color: var(--ink);
+}
+
+.frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--zone);
+  color: var(--ink);
+}
+
+/* ---------- top bar ---------- */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px var(--gutter);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--mute);
+}
+.brand img {
+  flex: none;
+  border-radius: 6px;
+}
+.brand p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brand b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.barEnd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.notice {
+  font-size: 13px;
+  color: var(--mute);
+}
+
+/* ---------- stage ---------- */
+.stage {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  padding: clamp(12px, 3vw, 28px);
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+.fit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  min-width: 0;
+}
+.pageHost {
+  display: grid;
+  place-items: center;
+}
+/* The page itself stays paper-white in both themes: PDFs are drawn on white. */
+.pageHost canvas {
+  display: block;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+}
+.status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: var(--mute);
+}
+.status b {
+  color: var(--ink);
+  font: 700 18px var(--font-display);
+}
+.progress {
+  width: min(280px, 70vw);
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand-gradient);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .progress i {
+    transition: width 0.2s ease-out;
+  }
+}
+
+/* ---------- controls ---------- */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px var(--gutter) calc(8px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.navButton {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.navButton:hover:not(:disabled) {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+.navButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.indicator {
+  min-width: 96px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 15px;
+}
+.keys {
+  position: absolute;
+  right: var(--gutter);
+  font-size: 13px;
+  color: var(--mute);
+}
+.controlsRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+/* ---------- gates and notices ---------- */
+.center {
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.panel {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.panel h1 {
+  font-size: 22px;
+}
+.panel p {
+  color: var(--mute);
+}
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .notice,
+  .keys {
+    display: none;
+  }
+}
