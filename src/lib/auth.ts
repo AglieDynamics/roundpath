@@ -4,7 +4,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { getDb } from "@/db";
-import { account, session, twoFactor as twoFactorTable, user, verification } from "@/db/schema";
+import { account, authRateLimit, session, twoFactor as twoFactorTable, user, verification } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 
@@ -15,8 +15,11 @@ function createAuth() {
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(getDb(), {
       provider: "pg",
-      schema: { user, session, account, verification, twoFactor: twoFactorTable },
+      schema: { user, session, account, verification, twoFactor: twoFactorTable, rateLimit: authRateLimit },
     }),
+    // Better Auth's built-in limits (strictest on sign-in and password reset), counted in the
+    // database so they hold across serverless instances.
+    rateLimit: { enabled: true, storage: "database" },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
