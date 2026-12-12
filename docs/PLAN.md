@@ -45,39 +45,40 @@ founders, investors and LPs can use it, and Stripe, the REST API and webhooks ar
 - Public landing page (`src/app/page.tsx`, `src/components/landing/`) with a working
   early-access form (`access_requests` table, notification email), deployed on Vercel.
 
-## Next, in order
+## Phase 1 (built on feat/phase-1, not yet merged to main)
 
-1. Foundation (one person, before any parallel work):
-   `lib/entitlements.ts` (pure: plan, trial, read-only for
-   90 days after downgrade; unit-tested), `lib/storage.ts`, `lib/audit.ts`,
-   `lib/jobs.ts`, `lib/stripe.ts`, `lib/auth.ts` + `/api/auth/[...all]`, `lib/session.ts`
-   (data access layer: requireUser, requireWorkspace(slug, minRole), requireStaff),
-   `proxy.ts`, globals.css tokens, UI primitives (button, field, dialog, board, table, KPI,
-   pill, empty/error/skeleton, soft wall), site header and footer, sign-in/up, onboarding
-   (create a founder or investor workspace), workspace shell `/w/[slug]`.
-2. Then parallel work, one owner per directory (schema is frozen; changes go through one person):
-   - Public MVP port: Directory, Match (rule score from the old site + layers 1–3 and 6),
-     Shortlist (Free: 25), Matching Engine page, About, Pricing.
-   - Raise CRM: pipeline board from Match/Shortlist, outreach log and tasks, tracked deck links
-     with viewer `/d/[slug]` (pdf.js, time per page), submission tracker with 14-day reminders,
-     data room with verified-email access log and watermark, round dashboard and PDF export,
-     Sourcing listing.
-   - Evaluations: engine port from the old Evaluate (`W` weights, kill-switches, valuation),
-     Claude pipeline, orders (Snapshot free, Pro monthly with Founder Pro, Premium paid per
-     order), reviewer roster and gates G1–G6 with the operating rules, questions thread with
-     clock pause, release, shared tracked reports, `/verify/[id]` page with content hash,
-     quality sampling.
-   - Portfolio: home, deal pipeline (board + table), company page, signed diligence items,
-     IC memo to PDF and Word, positions and mark history, SAFE/note conversion, founder update
-     links `/u/[slug]`, KPI charts, runway alerts, Sourcing.
-   - Pitch intake and API: hosted form `/apply/[slug]` + embed script, validation (DNS lookup,
-     email domain, duplicates, thesis), scoring job, `/api/v1` with keys, scopes, 600/min rate
-     limit, webhooks signed with HMAC-SHA256 and retried for 24 hours, sandbox workspace,
-     OpenAPI document.
-   - Fund and LP: vehicles, cash flow ledger, TVPI/DPI/RVPI and gross/net IRR per vehicle,
-     LP letters and capital account statements (template editor, PDF archive, send log),
-     LP portal, co-invest soft commitments, capital calls and distributions.
-3. Deploy to Vercel (Neon, storage bucket, SMTP, Stripe webhook endpoint, cron).
+Sign-in with email confirmation, password reset and authenticator two-factor (backup
+codes too); founder and investor workspaces with roles; plans, 14-day trials, 90-day
+read-only after a downgrade and soft walls; direct-to-storage uploads; a Postgres job
+queue with daily crons; Match, Directory and Shortlist; the Raise board, investor page,
+outreach, tasks, round dashboard and CSV/PDF exports; versioned decks, tracked links with
+a page-timing viewer and submissions with 14-day reminders; Stripe billing (off until
+keys are set), members and invites, account security. Reviewed for security; DB-backed
+auth rate limits and security headers added.
+
+## In progress (phase 2 and 3)
+
+- Evaluate: engine port, two-step Claude pipeline with page citations, Snapshot and Pro
+  orders for founders, public /evaluate page.
+- Portfolio: home, deal pipeline, deal page with signed diligence and IC memo (PDF/Word),
+  Sourcing (founder listings ranked by investor thesis, weekly digest).
+- Holdings: vehicles, positions and mark history, SAFE/note conversion, founder update
+  links, KPIs and runway alerts, fund metrics with drill-down.
+- Data room: folders, verified-email access per investor, view log, watermark, revoke.
+
+## Next
+
+1. Premium evaluation orders: payment, named reviewer roster, gates G1–G6 with the
+   operating rules, questions thread with clock pause, release, shared reports and the
+   `/verify/[id]` page, quality sampling.
+2. Pitch intake: hosted form `/apply/[slug]` + embed script, validation (DNS, email
+   domain, duplicates, thesis), scoring job; public API v1 with keys, scopes, 600/min
+   rate limit, signed webhooks retried for 24 hours, sandbox, OpenAPI document.
+3. LP side: capital calls and distributions per LP, quarterly letters and capital account
+   statements (template editor, PDF archive, send log), LP portal, co-invest.
+4. Production: storage bucket (EU) with CORS, email provider with the domain verified,
+   Stripe keys, app secrets on Vercel, migrations and the investor directory loaded into
+   Neon, then merge to main.
 
 ## Plan catalogue (placeholder prices from the spec)
 
