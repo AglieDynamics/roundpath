@@ -1,0 +1,441 @@
+/* Public investor tools: header, page band, footer and shared pieces. Tokens from globals.css. */
+
+/* ---------- header ---------- */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.headerRow {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: var(--header-h);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  font: 800 19px var(--font-display);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-decoration: none;
+  flex: none;
+}
+.tech {
+  background: linear-gradient(180deg, var(--brand-cyan), var(--brand-purple));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.nav {
+  display: flex;
+  gap: 2px;
+}
+.nav a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--mute);
+  font-weight: 500;
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav a:hover {
+  color: var(--ink);
+  background: var(--zone);
+}
+.nav a[aria-current="page"] {
+  color: var(--ink);
+  background: var(--zone);
+  box-shadow: inset 0 -2px 0 var(--acc);
+}
+.account {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.signIn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.signIn:hover {
+  background: var(--zone);
+}
+.menuToggle {
+  display: none;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--zone);
+  color: var(--ink);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+.menuToggle path {
+  transform-origin: 12px 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menuToggle path {
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+}
+.header[data-open] .bar1 {
+  transform: translateY(5px) rotate(45deg);
+}
+.header[data-open] .bar2 {
+  opacity: 0;
+}
+.header[data-open] .bar3 {
+  transform: translateY(-5px) rotate(-45deg);
+}
+@media (max-width: 900px) {
+  .headerRow {
+    gap: 10px;
+  }
+  .menuToggle {
+    display: inline-flex;
+  }
+  /* The links become a panel under the header, opened by the menu button. */
+  .nav {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    padding: 8px var(--gutter) 16px;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 18px 40px -12px rgb(15 23 42 / 25%);
+    max-height: calc(100dvh - var(--header-h));
+    overflow-y: auto;
+    display: none;
+  }
+  .header[data-open] .nav {
+    display: flex;
+  }
+  .nav a {
+    min-height: 48px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .nav a[aria-current="page"] {
+    box-shadow: inset 3px 0 0 var(--acc);
+  }
+}
+@media (max-width: 420px) {
+  .logoText {
+    display: none;
+  }
+}
+
+/* ---------- page band ---------- */
+.band {
+  position: relative;
+  color: #fff;
+  background:
+    radial-gradient(45% 120% at 100% 0%, rgb(138 43 226 / 42%), transparent 60%),
+    radial-gradient(40% 120% at 70% 100%, rgb(0 82 255 / 40%), transparent 65%),
+    radial-gradient(30% 100% at 0% 100%, rgb(0 198 255 / 18%), transparent 60%),
+    var(--brand-navy);
+}
+.band::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--brand-gradient);
+}
+.bandInner {
+  padding-block: clamp(24px, 3.6vw, 40px) clamp(28px, 4vw, 44px);
+  display: grid;
+  gap: 8px;
+}
+.bandKicker {
+  font: 600 13.5px var(--font-text);
+  color: var(--brand-cyan);
+}
+.band h1 {
+  font-size: clamp(26px, 3.4vw, 38px);
+  font-weight: 800;
+}
+.bandLead {
+  max-width: 68ch;
+  font-size: 16px;
+  color: rgb(255 255 255 / 80%);
+}
+
+.main {
+  padding-block: 24px 64px;
+}
+
+/* ---------- footer ---------- */
+.footer {
+  border-top: 1px solid var(--line);
+  background: var(--zone);
+  padding-block: 32px 48px;
+}
+.footRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 20px;
+  align-items: center;
+}
+.footNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.footNav a {
+  color: var(--mute);
+  text-decoration: none;
+  font-size: 14.5px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+}
+.footNav a:hover {
+  color: var(--ink);
+}
+.footNotes {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--mute);
+  max-width: 110ch;
+  display: grid;
+  gap: 8px;
+}
+
+/* ---------- investor avatar ---------- */
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--zone);
+  border: 1px solid var(--line);
+  color: var(--acc);
+  font: 800 14px var(--font-display);
+  letter-spacing: -0.02em;
+}
+.avatarSmall {
+  composes: avatar;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.avatarLarge {
+  composes: avatar;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  font-size: 19px;
+}
+.avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 15%;
+  background: #fff; /* logos are drawn for a white page, in both themes */
+  opacity: 0;
+}
+.avatar img[data-state="loaded"] {
+  opacity: 1;
+}
+.avatar img[data-state="failed"] {
+  display: none;
+}
+
+/* ---------- pending results ---------- */
+.pendingRegion {
+  transition: opacity 0.15s ease;
+}
+.pendingRegion[aria-busy="true"] {
+  opacity: 0.55;
+}
+
+/* ---------- section error ---------- */
+.sectionError {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 18px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+.sectionError b {
+  font: 700 17px var(--font-display);
+}
+.sectionError p {
+  color: var(--mute);
+}
+
+/* ---------- pipeline bar ---------- */
+.pipelineTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--zone);
+  font-size: 14px;
+}
+.pipelineTools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.pipelineTools select {
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 14.5px;
+  max-width: 240px;
+}
+.pipelineTools select:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 0;
+}
+.pipelineHint {
+  color: var(--mute);
+}
+.toolsEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.toolsEnd .selectBox {
+  gap: 8px;
+  padding: 0 8px;
+  font-weight: 500;
+}
+.pipelineDock {
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 40px -16px rgb(15 23 42 / 40%);
+}
+/* Leave room for the floating back-to-top button where it can sit over the dock. */
+@media (max-width: 1400px) {
+  .pipelineDock {
+    padding-right: 72px;
+  }
+}
+.dockRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.dockRow > b {
+  font-weight: 600;
+  margin-right: auto;
+}
+.dockMessage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.dockMessage p {
+  flex: 1 1 260px;
+  padding-left: 10px;
+  border-left: 3px solid currentColor;
+}
+.dockMessage p a {
+  font-weight: 600;
+}
+.dockOk p {
+  border-color: var(--ok);
+}
+.dockError p {
+  border-color: var(--danger);
+}
+.selectBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.selectBox:hover {
+  background: var(--zone);
+}
+.selectBox input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--acc);
+  cursor: pointer;
+}
+.added {
+  color: var(--ok);
+}
+
+/* ---------- small shared pieces ---------- */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--acc) 30%, var(--line));
+  background: color-mix(in srgb, var(--acc) 6%, var(--card));
+  font-size: 14.5px;
+}
+.notice p {
+  max-width: 70ch;
+}
+.noticeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
