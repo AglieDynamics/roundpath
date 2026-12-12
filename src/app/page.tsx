@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { AccessForm } from "@/components/landing/AccessForm";
+import { BackToTop } from "@/components/landing/BackToTop";
 import { HeroPreview } from "@/components/landing/HeroPreview";
 import { ArrowIcon, CheckIcon, CrossIcon, LoopIcon } from "@/components/landing/icons";
 import { Pricing } from "@/components/landing/Pricing";
@@ -88,7 +89,7 @@ export default function Home() {
       </a>
       <SiteHeader />
 
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <section className={s.hero} aria-labelledby="hero-title">
           <div className={`wrap ${s.heroGrid}`}>
             <div>
@@ -511,7 +512,7 @@ export default function Home() {
       <footer className={s.footer}>
         <div className="wrap">
           <div className={s.footRow}>
-            <a href="#main" className={s.logo} aria-label="Back to top">
+            <a href="#main" className={s.logo} aria-label="RoundPath.tech, back to the top of the page">
               <Image src="/brand/mark.png" alt="" width={30} height={30} />
               <span>
                 RoundPath<span className={s.tech}>.tech</span>
@@ -535,6 +536,7 @@ export default function Home() {
           </div>
         </div>
       </footer>
+      <BackToTop />
     </>
   );
 }
