@@ -31,6 +31,7 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
           {email}
         </div>
         <div className={s.divider} />
+        <Link href="/account">Your account</Link>
         <Link href="/onboarding">New workspace</Link>
         <button
           type="button"

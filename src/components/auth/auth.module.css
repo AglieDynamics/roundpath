@@ -72,3 +72,16 @@
 .link:hover {
   text-decoration: underline;
 }
+.linkButton {
+  min-height: 40px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--acc);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+}

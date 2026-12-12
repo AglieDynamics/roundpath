@@ -20,6 +20,7 @@ const MESSAGES: Record<string, string> = {
   PASSWORD_TOO_SHORT: "Use at least 10 characters for your password.",
   INVALID_TOKEN: "This link has expired or was already used. Ask for a new one.",
   INVALID_CODE: "That code isn’t right. Check your authenticator app and try again.",
+  INVALID_BACKUP_CODE: "That backup code isn’t valid or has already been used.",
 };
 
 function messageFor(error: AuthError): string {
@@ -253,30 +254,59 @@ export function TwoFactorForm() {
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
   const { pending, error, setError, run } = useSubmit();
+  const [useBackup, setUseBackup] = useState(false);
   return (
-    <Shell title="Two-factor check" lead="Enter the 6-digit code from your authenticator app.">
+    <Shell
+      title="Two-factor check"
+      lead={
+        useBackup
+          ? "Enter one of the backup codes you saved when you turned on two-factor. Each code works once."
+          : "Enter the 6-digit code from your authenticator app."
+      }
+    >
       {error ? <Alert tone="error">{error}</Alert> : null}
       <form
         className={s.form}
         onSubmit={run(async (form) => {
-          const { error: e } = await authClient.twoFactor.verifyTotp({ code: field(form, "code") });
+          const code = field(form, "code");
+          const { error: e } = useBackup
+            ? await authClient.twoFactor.verifyBackupCode({ code })
+            : await authClient.twoFactor.verifyTotp({ code });
           if (e) return setError(messageFor(e));
           router.push(next);
           router.refresh();
         })}
       >
-        <TextField
-          label="Code"
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          required
-        />
+        {useBackup ? (
+          <TextField key="backup" label="Backup code" name="code" autoComplete="one-time-code" maxLength={40} required />
+        ) : (
+          <TextField
+            key="app"
+            label="Code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            required
+          />
+        )}
         <Button type="submit" disabled={pending}>
           {pending ? "Checking…" : "Continue"}
         </Button>
+        <div className={s.row}>
+          <span />
+          <button
+            type="button"
+            className={s.linkButton}
+            onClick={() => {
+              setUseBackup((v) => !v);
+              setError(null);
+            }}
+          >
+            {useBackup ? "Use your authenticator app" : "Use a backup code"}
+          </button>
+        </div>
       </form>
     </Shell>
   );
