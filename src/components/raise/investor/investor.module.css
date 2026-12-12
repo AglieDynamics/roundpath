@@ -1,0 +1,247 @@
+/* Investor page: details, outreach log, stage, match reasons, deck activity, history. */
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.back:hover {
+  text-decoration: underline;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.column {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+fieldset.formGrid {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.formStack {
+  display: grid;
+  gap: 14px;
+}
+.formFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+.saved {
+  font-size: 14px;
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* stage card */
+.facts {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-size: 13.5px;
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.facts dt {
+  color: var(--mute);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.suggest {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed color-mix(in srgb, var(--acc) 45%, var(--line));
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  color: var(--mute);
+}
+
+/* match reasons */
+.score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.score b {
+  font: 800 28px / 1 var(--font-display);
+}
+.score span {
+  color: var(--mute);
+  font-size: 13.5px;
+}
+.reasons,
+.history,
+.entries,
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.reasons li,
+.history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.reasons li:first-child,
+.history li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.reasons b {
+  color: var(--ok);
+}
+.history time {
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+/* outreach */
+.entries li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.entries li:first-child {
+  border-top: 0;
+}
+.entryHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.entryHead > :last-child {
+  margin-left: auto;
+}
+.summary {
+  font-size: 14.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.outreachForm {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+.iconButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  color: var(--danger);
+}
+.iconButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* deck activity */
+.links li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.links li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.linkHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.linkHead a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  text-decoration: none;
+}
+.linkHead a:hover {
+  text-decoration: underline;
+}
+.small {
+  font-size: 13px;
+  color: var(--mute);
+}
+.subhead {
+  font-size: 14px;
+  margin: 14px 0 6px;
+}
+.muted {
+  color: var(--mute);
+  font-size: 14px;
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .outreachForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
