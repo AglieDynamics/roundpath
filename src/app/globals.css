@@ -152,3 +152,8 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* <main> takes focus after "back to top" so keyboard users continue from the top; no ring on the whole page. */
+main[tabindex="-1"]:focus {
+  outline: none;
+}

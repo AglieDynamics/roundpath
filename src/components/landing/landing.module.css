@@ -126,25 +126,112 @@
   margin-left: auto;
   min-height: 42px;
 }
+.menuToggle {
+  display: none;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--zone);
+  color: var(--ink);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+.menuToggle path {
+  transform-origin: 12px 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menuToggle path {
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+}
+.header[data-open] .bar1 {
+  transform: translateY(5px) rotate(45deg);
+}
+.header[data-open] .bar2 {
+  opacity: 0;
+}
+.header[data-open] .bar3 {
+  transform: translateY(-5px) rotate(-45deg);
+}
 @media (max-width: 900px) {
   .headerRow {
-    flex-wrap: wrap;
-    height: auto;
-    row-gap: 0;
-    padding-top: 10px;
+    gap: 10px;
   }
+  .menuToggle {
+    display: inline-flex;
+  }
+  /* The section links become a panel under the header, opened by the menu button. */
   .nav {
-    order: 3;
-    flex: 1 0 100%;
-    margin: 4px calc(var(--gutter) * -1) 0;
-    padding: 0 calc(var(--gutter) - 12px) 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 8px var(--gutter) 16px;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 18px 40px -12px rgb(15 23 42 / 25%);
+    max-height: calc(100dvh - var(--header-h));
+    overflow-y: auto;
+    display: none;
+  }
+  .header[data-open] .nav {
+    display: flex;
+  }
+  .nav a {
+    min-height: 48px;
+    padding: 0 12px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
   }
 }
 @media (max-width: 420px) {
   .logoText {
     display: none;
+  }
+  .headerCta {
+    padding: 0 14px;
+    font-size: 14.5px;
+  }
+}
+
+/* ---------- back to top ---------- */
+.toTop {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 25;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--brand-gradient);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 12px 28px -10px rgb(15 23 42 / 55%);
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+}
+.toTop[data-visible] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.toTop:hover {
+  filter: brightness(1.08);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toTop {
+    transition: opacity 0.2s ease, transform 0.2s ease;
   }
 }
 
