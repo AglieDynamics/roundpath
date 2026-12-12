@@ -126,6 +126,28 @@
   margin-left: auto;
   min-height: 42px;
 }
+.signIn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.signIn:hover {
+  background: var(--zone);
+}
+.signIn + .headerCta {
+  margin-left: 0;
+}
+.navSignIn {
+  display: none;
+}
 .menuToggle {
   display: none;
   flex: none;
@@ -182,6 +204,19 @@
   }
   .header[data-open] .nav {
     display: flex;
+  }
+  .signIn {
+    display: none;
+  }
+  .signIn + .headerCta {
+    margin-left: auto;
+  }
+  .nav .navSignIn {
+    display: flex;
+    margin-top: 6px;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    color: var(--acc);
   }
   .nav a {
     min-height: 48px;

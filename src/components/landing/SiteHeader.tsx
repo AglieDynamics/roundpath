@@ -70,7 +70,13 @@ export function SiteHeader() {
               {item.label}
             </a>
           ))}
+          <Link href="/sign-in" className={s.navSignIn}>
+            Sign in
+          </Link>
         </nav>
+        <Link href="/sign-in" className={s.signIn}>
+          Sign in
+        </Link>
         <a href="#access" className={`${s.btn} ${s.headerCta}`} onClick={() => setOpen(false)}>
           Request early access
         </a>
