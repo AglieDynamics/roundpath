@@ -56,29 +56,50 @@ a page-timing viewer and submissions with 14-day reminders; Stripe billing (off 
 keys are set), members and invites, account security. Reviewed for security; DB-backed
 auth rate limits and security headers added.
 
-## In progress (phase 2 and 3)
+## Phase 2 and 3 (built on feat/phase-1, not yet merged to main)
 
-- Evaluate: engine port, two-step Claude pipeline with page citations, Snapshot and Pro
-  orders for founders, public /evaluate page.
+- Evaluate: the engine ported from the earlier site, the two-step Claude pipeline (claims
+  register with page citations, then structured scoring against claim ids), Snapshot and
+  Pro orders for founders with the monthly Pro allowance, memo PDF, public /evaluate page.
 - Portfolio: home, deal pipeline, deal page with signed diligence and IC memo (PDF/Word),
   Sourcing (founder listings ranked by investor thesis, weekly digest).
 - Holdings: vehicles, positions and mark history, SAFE/note conversion, founder update
   links, KPIs and runway alerts, fund metrics with drill-down.
-- Data room: folders, verified-email access per investor, view log, watermark, revoke.
+- Data room: folders, verified-email access per investor (6-digit code), per-file view
+  log, watermark with the viewer's email, one-click revoke; access shown on the investor page.
+- Pitch intake: hosted form `/apply/[slug]` and the `/embed/{slug}.js` script (Investor
+  Fund; only `/apply/{slug}?embed=1` may be framed), validation (DNS, email domain,
+  duplicates, thesis), fit score plus an Evaluate Pro scorecard per deck, triage in
+  Portfolio → Applications with the scorecard on each application.
+- Public API v1: keys with read/write scope and live/test (sandbox) modes, 600/min rate
+  limit, OpenAPI 3.1 at `/api/v1/openapi.json`, developer docs in settings. Signed
+  webhooks for applications, deal stage changes, marks and founder updates, retried for
+  24 hours.
 
 ## Next
 
 1. Premium evaluation orders: payment, named reviewer roster, gates G1–G6 with the
    operating rules, questions thread with clock pause, release, shared reports and the
-   `/verify/[id]` page, quality sampling.
-2. Pitch intake: hosted form `/apply/[slug]` + embed script, validation (DNS, email
-   domain, duplicates, thesis), scoring job; public API v1 with keys, scopes, 600/min
-   rate limit, signed webhooks retried for 24 hours, sandbox, OpenAPI document.
-3. LP side: capital calls and distributions per LP, quarterly letters and capital account
+   `/verify/[id]` page, quality sampling. Shared reports also give inbound founders their
+   scorecard when the investor allows it (`pitch_forms.share_scorecard_with_founder`; the
+   settings toggle comes back with this).
+2. LP side: capital calls and distributions per LP, quarterly letters and capital account
    statements (template editor, PDF archive, send log), LP portal, co-invest.
-4. Production: storage bucket (EU) with CORS, email provider with the domain verified,
-   Stripe keys, app secrets on Vercel, migrations and the investor directory loaded into
-   Neon, then merge to main.
+3. Production: storage bucket (EU) with CORS, email provider with the domain verified,
+   Stripe keys, Claude API key, app secrets on Vercel, migrations and the investor
+   directory loaded into Neon, a job runner every minute, then merge to main.
+
+## Known gaps
+
+- Job retries (webhook backoff, evaluation draft retries) wait for the next job run. New
+  jobs start right away via `after()`, but retries are only picked up by `/api/cron/jobs`,
+  which Vercel Hobby runs once a day. Production needs it every minute (Vercel Pro cron or
+  an external scheduler calling it with `CRON_SECRET`).
+- Evaluate reads PDFs, CSV and text. XLSX and DOCX are listed as "not read" in the claims
+  register and the memo until a parser dependency is approved.
+- No live Claude evaluation has run yet: the pipeline is unit-tested without the network.
+- Pitch forms take an accent colour but no logo: there is no public image upload purpose.
+- The data room watermark deters casual sharing; a determined viewer can still capture the screen.
 
 ## Plan catalogue (placeholder prices from the spec)
 
