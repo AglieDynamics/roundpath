@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { AccessForm } from "@/components/landing/AccessForm";
 import { BackToTop } from "@/components/landing/BackToTop";
-import { HeroPreview } from "@/components/landing/HeroPreview";
 import { ArrowIcon, CheckIcon, CrossIcon, LoopIcon } from "@/components/landing/icons";
 import { Pricing } from "@/components/landing/Pricing";
 import { SiteHeader } from "@/components/landing/SiteHeader";
@@ -124,7 +123,17 @@ export default function Home() {
                 </li>
               </ul>
             </div>
-            <HeroPreview />
+            <div className={s.heroShot}>
+              <Image
+                src="/img/hero-laptop.png"
+                alt="RoundPath on a laptop: Match ranking investors for a seed round, with the workspace and matching engine screens behind it"
+                width={1748}
+                height={1730}
+                sizes="(max-width: 980px) 92vw, 600px"
+                loading="eager"
+                fetchPriority="high"
+              />
+            </div>
           </div>
         </section>
 
