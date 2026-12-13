@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
+import { InvestorDataRoomAccess } from "@/components/raise/data-room/InvestorDataRoomAccess";
 import { DeckActivity } from "@/components/raise/investor/DeckActivity";
 import { DeleteInvestor } from "@/components/raise/investor/DeleteInvestor";
 import { InvestorDetailsForm } from "@/components/raise/investor/InvestorDetailsForm";
@@ -18,6 +19,7 @@ import { ReadOnlyBanner } from "@/components/ui/SoftWall";
 import { PageSkeleton } from "@/components/ui/States";
 import { canView } from "@/lib/entitlements";
 import { date, isoDate, money } from "@/lib/format";
+import { listGrants } from "@/lib/raise/data-room";
 import { loadDeckActivity, loadInvestor, loadOutreach, loadStageEvents } from "@/lib/raise/investor-detail";
 import { canEditRaise } from "@/lib/raise/pipeline";
 import { listMembers, listTasks } from "@/lib/raise/tasks";
@@ -48,10 +50,11 @@ async function InvestorPage({ params }: { params: Promise<{ slug: string; id: st
   const now = new Date();
   const today = isoDate(now);
   const canEdit = canEditRaise(ctx);
-  const [outreach, events, deckActivity, openTasks, doneTasks, members] = await Promise.all([
+  const [outreach, events, deckActivity, dataRoomGrants, openTasks, doneTasks, members] = await Promise.all([
     loadOutreach(workspaceId, id),
     loadStageEvents(id),
     loadDeckActivity(workspaceId, id),
+    listGrants(workspaceId, { raiseInvestorId: id }),
     listTasks(workspaceId, { status: "open", raiseInvestorId: id }),
     listTasks(workspaceId, { status: "done", raiseInvestorId: id, limit: 20 }),
     listMembers(workspaceId),
@@ -166,6 +169,9 @@ async function InvestorPage({ params }: { params: Promise<{ slug: string; id: st
             </Card>
             <Card title="Deck views">
               <DeckActivity slug={slug} links={deckActivity.links} sessions={deckActivity.sessions} now={now} />
+            </Card>
+            <Card title="Data room">
+              <InvestorDataRoomAccess slug={slug} grants={dataRoomGrants} now={now} />
             </Card>
             <Card title="Stage history">
               <StageHistory events={events} addedAt={investor.createdAt} />
