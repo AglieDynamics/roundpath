@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { jobs } from "@/db/schema";
+import { afterEvaluationDraft } from "@/lib/intake/scoring";
 import type { JobPayload, JobRegistry } from "@/lib/jobs/queue";
 import { draftJobKey, EVALUATION_DRAFT_JOB } from "./draft-job";
 import { draftEvaluation, EvaluationDraftFailed, failDraftAfterRetries } from "./pipeline";
@@ -41,13 +42,21 @@ async function runDraft(payload: JobPayload): Promise<void> {
     await draftEvaluation(orderId);
   } catch (error) {
     // The order already says why it failed; running again would fail the same way.
-    if (error instanceof EvaluationDraftFailed) return;
+    if (error instanceof EvaluationDraftFailed) {
+      await afterEvaluationDraft(orderId);
+      return;
+    }
     // Transient errors retry; on the last attempt the founder sees a failed order with a retry.
-    if (await isLastAttempt(key)) await failDraftAfterRetries(orderId);
+    if (await isLastAttempt(key)) {
+      await failDraftAfterRetries(orderId);
+      await afterEvaluationDraft(orderId);
+    }
     throw error;
   } finally {
     stopLease();
   }
+  // An order made for a pitch application now marks that application scored.
+  await afterEvaluationDraft(orderId);
 }
 
 export const evaluationJobHandlers: JobRegistry = {

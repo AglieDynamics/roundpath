@@ -25,6 +25,7 @@ import { countCountedPositions } from "@/lib/portfolio/positions";
 import { INSTRUMENT_LABEL, isConvertible, positionLimitReached, type Instrument } from "@/lib/portfolio/positions-rules";
 import { findVehicle } from "@/lib/portfolio/vehicles";
 import { authorizeWorkspace, type WorkspaceContext } from "@/lib/session";
+import { emitPositionMarked } from "@/lib/webhooks/portfolio-events";
 
 const FEATURE = { feature: "portfolio" } as const;
 const CHECK_FIELDS = "Check the highlighted fields.";
@@ -376,12 +377,13 @@ export async function addMarkAction(slug: string, input: z.input<ReturnType<type
         })
         .returning({ id: marks.id });
       await audit(ctx, "position.mark", "position", position.id, { markId: mark!.id, value: data.value, method: data.method, markedOn: data.markedOn }, tx);
-      return { kind: "added" as const };
+      return { kind: "added" as const, markId: mark!.id };
     });
     if (outcome.kind === "missing") return fail(POSITION_GONE);
     if (outcome.kind === "closed") return fail("Only active positions take new marks.");
     if (outcome.kind === "invalid") return fail(CHECK_FIELDS, outcome.fieldErrors);
 
+    await emitPositionMarked(workspaceId, data.positionId, outcome.markId);
     refresh();
     return ok(null);
   } catch (error) {
@@ -455,16 +457,19 @@ export async function convertPositionAction(
         })
         .returning({ id: positions.id });
       await tx.update(positions).set({ status: "converted", convertedOn: data.convertedOn }).where(eq(positions.id, source.id));
-      await tx.insert(marks).values({
-        positionId: equity!.id,
-        markedOn: data.convertedOn,
-        value: c.valueAtRoundPrice,
-        method: "last_priced_round",
-        fxRate: fx.fxRate,
-        fxDate: fx.fxDate,
-        note: "Priced round at conversion",
-        createdBy: ctx.user.id,
-      });
+      const [mark] = await tx
+        .insert(marks)
+        .values({
+          positionId: equity!.id,
+          markedOn: data.convertedOn,
+          value: c.valueAtRoundPrice,
+          method: "last_priced_round",
+          fxRate: fx.fxRate,
+          fxDate: fx.fxDate,
+          note: "Priced round at conversion",
+          createdBy: ctx.user.id,
+        })
+        .returning({ id: marks.id });
       await audit(
         ctx,
         "position.convert",
@@ -484,13 +489,14 @@ export async function convertPositionAction(
         },
         tx,
       );
-      return { kind: "converted" as const, positionId: equity!.id };
+      return { kind: "converted" as const, positionId: equity!.id, markId: mark!.id };
     });
     if (outcome.kind === "missing") return fail(POSITION_GONE);
     if (outcome.kind === "not_convertible") return fail("Only an active SAFE or convertible note can convert.");
     if (outcome.kind === "invalid") return fail(CHECK_FIELDS, outcome.fieldErrors);
     if (outcome.kind === "refused") return fail(outcome.error);
 
+    await emitPositionMarked(workspaceId, outcome.positionId, outcome.markId);
     refresh();
     return ok({ positionId: outcome.positionId });
   } catch (error) {
@@ -516,16 +522,19 @@ export async function exitPositionAction(slug: string, input: z.input<ReturnType
         return { kind: "invalid" as const, fieldErrors: { exitedOn: `Pick a date on or after ${date(position.investedOn)}` } };
       }
       await tx.update(positions).set({ status: "exited" }).where(eq(positions.id, position.id));
-      await tx.insert(marks).values({
-        positionId: position.id,
-        markedOn: data.exitedOn,
-        value: 0,
-        method: "exited",
-        fxRate: position.fxRate,
-        fxDate: position.fxDate,
-        note: data.note ?? "Exited",
-        createdBy: ctx.user.id,
-      });
+      const [mark] = await tx
+        .insert(marks)
+        .values({
+          positionId: position.id,
+          markedOn: data.exitedOn,
+          value: 0,
+          method: "exited",
+          fxRate: position.fxRate,
+          fxDate: position.fxDate,
+          note: data.note ?? "Exited",
+          createdBy: ctx.user.id,
+        })
+        .returning({ id: marks.id });
       if (data.proceeds > 0) {
         await tx.insert(cashFlows).values({
           workspaceId,
@@ -539,12 +548,13 @@ export async function exitPositionAction(slug: string, input: z.input<ReturnType
         });
       }
       await audit(ctx, "position.exit", "position", position.id, { exitedOn: data.exitedOn, proceeds: data.proceeds }, tx);
-      return { kind: "exited" as const };
+      return { kind: "exited" as const, markId: mark!.id };
     });
     if (outcome.kind === "missing") return fail(POSITION_GONE);
     if (outcome.kind === "closed") return fail("This position is already closed.");
     if (outcome.kind === "invalid") return fail(CHECK_FIELDS, outcome.fieldErrors);
 
+    await emitPositionMarked(workspaceId, data.positionId, outcome.markId);
     refresh();
     return ok(null);
   } catch (error) {

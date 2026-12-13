@@ -18,6 +18,7 @@ import {
 } from "@/lib/portfolio/deals-rules";
 import { authorizeWorkspace } from "@/lib/session";
 import { DEAL_STAGES } from "@/lib/taxonomy";
+import { emitDealStageChanged } from "@/lib/webhooks/portfolio-events";
 
 const FEATURE = { feature: "portfolio" } as const;
 const GONE = "This deal is no longer in your pipeline. Reload the page.";
@@ -38,6 +39,7 @@ export async function addDealAction(slug: string, formData: FormData): Promise<A
     const id = await getDb().transaction((tx) =>
       insertDeal(tx, ctx, { ...rest, website, domain: domainFromWebsite(website), ownerId }),
     );
+    await emitDealStageChanged(ctx.workspace.id, id, null);
     refresh();
     return ok({ id });
   } catch (error) {

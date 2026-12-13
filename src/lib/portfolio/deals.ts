@@ -12,6 +12,7 @@ import { COMPANY_STAGE_LABEL, DEAL_STAGE_LABEL, DEAL_STAGES, type CompanyStage, 
 import { placeInColumn } from "./deals-board";
 import { DEAL_SOURCE_LABEL, DEAL_SOURCES, planDealMove, type DealSource } from "./deals-rules";
 import { DEFAULT_DILIGENCE_ITEMS } from "./diligence-rules";
+import { emitDealStageChanged } from "@/lib/webhooks/portfolio-events";
 
 /** Data access for the deal pipeline. Every query is scoped to one investor workspace. */
 
@@ -119,24 +120,24 @@ export type MoveDealResult = "moved" | "missing" | "needs_reason";
 
 /**
  * Moves a deal to a stage and a place in that column (`index` among the other cards; null
- * appends). A real stage change is audited; Passed records when and why.
+ * appends). A real stage change is audited and sends deal.stage_changed; Passed records when and why.
  */
 export async function moveDeal(
   ctx: WorkspaceContext,
   input: { id: string; to: DealStage; index: number | null; passReason: string | null },
 ): Promise<MoveDealResult> {
   const workspaceId = ctx.workspace.id;
-  return getDb().transaction(async (tx) => {
+  const outcome = await getDb().transaction(async (tx): Promise<{ result: MoveDealResult; from: DealStage | null }> => {
     const [deal] = await tx
       .select({ id: deals.id, stage: deals.stage })
       .from(deals)
       .where(and(eq(deals.id, input.id), eq(deals.workspaceId, workspaceId)))
       .for("update")
       .limit(1);
-    if (!deal) return "missing";
+    if (!deal) return { result: "missing", from: null };
 
     const plan = planDealMove(deal.stage, input.to, input.passReason, new Date());
-    if (plan.kind === "needs_reason") return "needs_reason";
+    if (plan.kind === "needs_reason") return { result: "needs_reason", from: null };
     if (plan.kind === "move") {
       await tx.update(deals).set(plan.update).where(eq(deals.id, deal.id));
       await recordAudit(
@@ -172,8 +173,10 @@ export async function moveDeal(
         )} else ${deals.position} end`,
       })
       .where(and(eq(deals.workspaceId, workspaceId), inArray(deals.id, ordered)));
-    return "moved";
+    return { result: "moved", from: plan.kind === "move" ? deal.stage : null };
   });
+  if (outcome.from) await emitDealStageChanged(workspaceId, input.id, outcome.from);
+  return outcome.result;
 }
 
 export type DealDetail = typeof deals.$inferSelect & {

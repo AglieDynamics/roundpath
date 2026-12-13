@@ -1,10 +1,13 @@
 import "server-only";
 import { z } from "zod";
 import { sendEmail } from "@/lib/email";
+import { evaluationJobHandlers } from "@/lib/evaluate/jobs";
+import { intakeJobHandlers } from "@/lib/intake/jobs";
 import { submissionJobHandlers } from "@/lib/raise/submission-jobs";
 import { taskJobHandlers } from "@/lib/raise/tasks-jobs";
 import { sourcingJobHandlers } from "@/lib/portfolio/sourcing-jobs";
 import { updatesJobHandlers } from "@/lib/portfolio/updates-jobs";
+import { webhookJobHandlers } from "@/lib/webhooks/jobs";
 import type { JobRegistry } from "./queue";
 
 const emailPayload = z.object({
@@ -23,4 +26,7 @@ export const jobRegistry: JobRegistry = {
   ...taskJobHandlers,
   ...sourcingJobHandlers,
   ...updatesJobHandlers,
+  ...evaluationJobHandlers,
+  ...intakeJobHandlers,
+  ...webhookJobHandlers,
 };

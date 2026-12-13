@@ -13,6 +13,7 @@ import { loadGeography, loadPublishedListing, loadThesis } from "@/lib/portfolio
 import { scoreListing } from "@/lib/portfolio/sourcing-score";
 import { hasThesisCriteria, thesisInputSchema, type ThesisInput } from "@/lib/portfolio/thesis";
 import { authorizeWorkspace } from "@/lib/session";
+import { emitDealStageChanged } from "@/lib/webhooks/portfolio-events";
 
 const NOT_INVESTOR = "Only investor workspaces have Sourcing.";
 const LISTING_GONE = "This startup took its listing down.";
@@ -123,6 +124,7 @@ export async function addListingToPipelineAction(
       });
       return { dealId, created: true };
     });
+    if (result.created) await emitDealStageChanged(ctx.workspace.id, result.dealId, null);
     refresh();
     return ok(result);
   } catch (error) {

@@ -20,6 +20,7 @@ import {
 } from "@/lib/portfolio/updates";
 import { EDIT_WINDOW_DAYS, computeRunway, periodLabel, withinEditWindow } from "@/lib/portfolio/updates-rules";
 import { consumeAttempt } from "@/lib/raise/links";
+import { emitUpdateReceived } from "@/lib/webhooks/portfolio-events";
 
 /**
  * Public founder update form. No session: the link slug is the capability, and editing a
@@ -132,6 +133,7 @@ export async function submitUpdateAction(
     await rememberSubmission(target.companyId, slug, created.id);
     const posted: PostedUpdate = { id: created.id, period: data.period, submittedAt: now, ...figures };
     await notifyUpdateReceived(target, posted);
+    await emitUpdateReceived(target.workspaceId, created.id);
     return ok({ period: data.period, edited: false });
   } catch (error) {
     return toActionError(error);
