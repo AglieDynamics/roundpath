@@ -98,7 +98,7 @@ export const orderFiles = pgTable(
       .references(() => evaluationOrders.id, { onDelete: "cascade" }),
     fileId: uuid("file_id")
       .notNull()
-      .references(() => files.id),
+      .references(() => files.id, { onDelete: "cascade" }),
     role: text("role").notNull(),
     createdAt: createdAt(),
   },
