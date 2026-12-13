@@ -1,0 +1,179 @@
+/* Pitch form settings (/w/[slug]/settings/pitch-form). Tokens from globals.css. */
+
+.form {
+  display: grid;
+  gap: 22px;
+}
+.block {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.block > legend {
+  padding: 0;
+  margin-bottom: 12px;
+  font: 700 16px/1.2 var(--font-display);
+}
+.muted {
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.narrow {
+  max-width: 520px;
+}
+
+/* ---------- accent ---------- */
+.accentRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.swatch {
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.swatch input {
+  width: 64px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  cursor: pointer;
+}
+.hex {
+  width: 160px;
+}
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.previewButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-gradient);
+  color: #fff;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+
+/* ---------- questions ---------- */
+.questions {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.question {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--zone);
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.tools > :first-child {
+  margin-right: auto;
+}
+
+.toggle {
+  display: grid;
+  gap: 2px;
+}
+.toggle p {
+  padding-left: 28px;
+  font-size: 13.5px;
+  color: var(--mute);
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------- links ---------- */
+.links {
+  display: grid;
+  gap: 18px;
+}
+.linkRow {
+  display: grid;
+  gap: 8px;
+}
+.linkHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.code {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--zone);
+  font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.linkActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- soft wall preview ---------- */
+.mock {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.mock h3 {
+  font-size: 20px;
+}
+.mockFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+}
+.mockField {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.mockField i {
+  display: block;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
