@@ -335,6 +335,8 @@ export const cashFlows = pgTable(
     /** Positive amount in the vehicle currency; direction comes from kind. */
     amount: amount("amount").notNull(),
     flowDate: date("flow_date", { mode: "string" }).notNull(),
+    /** Capital calls only: the call (notice) date, kept when the call is received and flowDate becomes the date received. */
+    calledOn: date("called_on", { mode: "string" }),
     dueDate: date("due_date", { mode: "string" }),
     noticeSentAt: timestamp("notice_sent_at", { withTimezone: true }),
     note: text("note"),
