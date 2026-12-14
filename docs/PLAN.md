@@ -15,18 +15,21 @@ founders, investors and LPs can use it, and Stripe, the REST API and webhooks ar
   Mutations are server actions that call `refresh()`.
 - Postgres + Drizzle ORM (`src/db`). Local: Homebrew Postgres, database `roundpath`.
   Production: Neon, EU region.
-- Better Auth (email + password, email verification, two-factor TOTP). Not yet wired.
+- Better Auth (email + password, email verification, two-factor TOTP; Google and
+  Microsoft sign-in once configured).
 - S3-compatible storage. Local: SeaweedFS in docker-compose (MinIO images are no longer
   published). Production: AWS S3 eu-central-1 or Cloudflare R2 (EU). Uploads go browser to
   storage with presigned PUT; downloads are logged, then redirected to a short-lived URL.
 - Email over SMTP. Local: Mailpit (inbox http://localhost:8025).
 - Stripe Checkout, Customer Portal, Stripe Tax, webhooks. Trials (14 days, no card) run in-app.
 - Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`). Deck scoring is two calls:
-  1) PDF document with `citations` on, to extract a claims register with page numbers;
+  1) PDF documents (and Excel/Word as custom-content documents) with `citations` on, to
+     extract a claims register cited by page, sheet and row, or paragraph;
   2) structured output scoring the eight dimensions against those claim ids.
   (Citations and structured outputs cannot be combined in one request.) Decks over 32 MB
   go through the Files API.
-- Jobs: `jobs` table, run by `after()` on enqueue and by Vercel Cron every minute.
+- Jobs: `jobs` table, run by `after()` on enqueue and by `/api/cron/jobs`, called every 5
+  minutes by a GitHub Actions workflow (or every minute by Vercel Pro cron).
 - Plain CSS with the brand tokens documented in `brand.md`.
 
 ## Done
@@ -87,44 +90,60 @@ auth rate limits and security headers added.
   capital accounts, quarterly letters and capital account statements (templates, frozen
   archive, PDF, send log), LP portal by invite, co-invest offers with soft commitments.
 
+## Integrations, inbound reviews and launch readiness (built on feat/phase-1)
+
+- Inbound: founders receive their AI scorecard when the investor's form promised it at the
+  time they applied (one link per application, which the investor can turn off);
+  investors buy a human Premium review of an application at the per-stage Premium price;
+  pitch forms show the investor's logo.
+- Google and Microsoft sign-in (provider-verified emails only; people with two-factor use
+  email sign-in), Gmail and Outlook outreach sync from message headers only, limited to
+  investor contacts the mailbox owner confirmed, and a one-way HubSpot deal sync for
+  Investor Fund workspaces. Each appears once its keys are set.
+- Evaluate reads Excel and Word files, cited by sheet and row or paragraph, behind a strict
+  zip check and in an isolated worker with heap limits and a hard timeout.
+- Match learns from outcomes (Matching Engine layers 4 and 5): replies, meetings, passes and
+  investments, published once a day as bands, and only for investors with 5 outcomes from
+  3 independent paying parties; hashes are keyed from APP_ENCRYPTION_KEY.
+- Launch: privacy, terms and imprint pages; account and workspace deletion (password or a
+  recent sign-in, durable storage cleanup); docs/DEPLOY.md; a GitHub Actions job runner
+  every 5 minutes; /api/health, robots.txt, the sitemap and branded error pages.
+- Reviewed for security and correctness and checked in the browser at 1440 and 375 px;
+  the findings are fixed.
+
 ## Next
 
-1. Remaining product features:
-   - Inbound founders see their scorecard when the investor allows it
-     (`pitch_forms.share_scorecard_with_founder`), using shared reports.
-   - Investors flag an application for human review: the Premium gates on an inbound
-     scorecard (needs a price and payment decision).
-   - Outreach sync from Gmail and Outlook (the landing page promises it; only manual
-     logging exists). Needs Google and Microsoft OAuth app review.
-   - Sign in with Google and Microsoft (SSO in the spec); two-factor is done.
-   - Outcomes feeding the Matching Engine's response and intent layers (4 and 5).
-   - HubSpot connector; Zapier works through webhooks and the API until a Zapier app is
-     published.
-   - Pitch form logo upload; reading XLSX and DOCX in Evaluate.
-2. Production: storage bucket (EU) with CORS, email provider with the domain verified,
-   Stripe keys and webhook (subscriptions and Checkout events), Claude API key, app
-   secrets on Vercel, migrations 0000–0009 and the investor directory loaded into Neon, a
-   job runner every minute, the first reviewer lead, a browser QA pass of the new pages,
-   then merge to main.
+1. The owner's setup in docs/DEPLOY.md, then merge feat/phase-1 to main.
+2. Decisions waiting on the owner:
+   - the legal entity's details in src/lib/legal.ts and a lawyer's review of the
+     privacy policy, terms and imprint;
+   - whether evaluation orders (and their files) are kept 7 years after a workspace is
+     deleted, as the spec's review evidence rule suggests (today deletion removes them, and
+     the privacy policy says so).
+3. Later: a deal stage history table (outcomes record a deal's current stage only), an
+   explicit 7-year purge job, proxying directory logos instead of loading them from each
+   investor's site, and a Zapier app (webhooks and the API cover Zapier until then).
 
 ## Known gaps
 
-- Job retries (webhook backoff, evaluation draft retries) wait for the next job run. New
-  jobs start right away via `after()`, but retries are only picked up by `/api/cron/jobs`,
-  which Vercel Hobby runs once a day. Production needs it every minute (Vercel Pro cron or
-  an external scheduler calling it with `CRON_SECRET`).
-- Evaluate reads PDFs, CSV and text. XLSX and DOCX are listed as "not read" in the claims
-  register and the memo until a parser dependency is approved.
-- No live Claude evaluation has run yet: the pipeline is unit-tested without the network.
-- Pitch forms take an accent colour but no logo: there is no public image upload purpose.
+- Nothing has run against live Stripe, Claude, Google, Microsoft or HubSpot yet: each is
+  built against its documented API and unit-tested, and checked locally through the same
+  code paths their webhooks and callbacks use. Test each with its test keys (DEPLOY.md).
+- Gmail sync needs Google's verification of the restricted gmail.metadata scope (with a
+  yearly security assessment); until then only listed test users can connect Gmail.
+- Match learning stays inactive until at least 3 paying parties have recorded outcomes
+  for an investor.
+- On Vercel Hobby the job runner is the GitHub Actions workflow (every 5 minutes); Vercel
+  Pro can run it every minute instead (DEPLOY.md).
+- The worker's heap limit is overridden by a process-wide `--max-old-space-size`; the
+  per-part caps are the main defence. Check the worker chunk in the first Vercel build.
 - The data room watermark deters casual sharing; a determined viewer can still capture the screen.
-- Stripe payments and refunds are built against the SDK and unit-tested, not yet run
-  against Stripe: test with test keys and `stripe listen --forward-to
-  localhost:3000/api/stripe/webhook`.
 - The second partner's blind read hides the released grade on the quality page only; the
   order page still shows it.
 - `/verify/{id}` still shows signers and dates after the founder turns a link off (by
   design; it shows no report content).
+- Unknown share links (`/r`, `/verify`, `/c`, `/room`) render a not-found page with HTTP
+  200, a limit of streaming with Cache Components; they're marked noindex.
 
 ## Plan catalogue (placeholder prices from the spec)
 
@@ -138,9 +157,10 @@ auth rate limits and security headers added.
 
 ## Needed from the owner
 
-- Stripe test-mode secret key, webhook secret and price ids (`.env.local`).
-- Claude access: run `ant auth login` locally, or set `ANTHROPIC_API_KEY`.
-- For deployment: Vercel project, Neon database (EU), S3 or R2 bucket (EU), SMTP provider.
+Everything is in docs/DEPLOY.md: legal details, Vercel (Pro for commercial use), Neon
+migrations and the investor directory, an EU storage bucket, an email provider with the
+domain verified, Stripe, a Claude API key, the first reviewer lead, the job runner, and the
+optional Google, Microsoft and HubSpot apps.
 
 ## Not buildable as software (spec items handled outside the app)
 
