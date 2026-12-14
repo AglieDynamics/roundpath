@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 import { env } from "@/lib/env";
 import { absoluteUrl } from "@/lib/http";
 
@@ -25,7 +26,9 @@ const PRIVATE_PATHS = [
   "/apply/",
 ];
 
-export default function robots(): MetadataRoute.Robots {
+/** Built per request (`connection`), so the build doesn't need APP_URL. */
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  await connection();
   return {
     rules: { userAgent: "*", allow: "/", disallow: PRIVATE_PATHS },
     sitemap: absoluteUrl("/sitemap.xml", env.APP_URL),
