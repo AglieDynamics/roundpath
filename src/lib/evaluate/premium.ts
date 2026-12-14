@@ -1,8 +1,9 @@
 /**
- * Premium orders as the founder sees them: the price by stage, whether an order still waits
- * for payment, its steps, its six review gates (by role until release, with the signers'
- * names after), what a withdrawal refunds and what a free re-review may change. Pure: safe
- * for client and server.
+ * Premium orders as the customer sees them (the founder who ordered, or the investor who asked
+ * for a review of an inbound application): the price by stage, where the order is followed,
+ * whether it still waits for payment, its steps, its six review gates (by role until release,
+ * with the signers' names after), what a withdrawal refunds and what a free re-review may
+ * change. Pure: safe for client and server.
  */
 import { PREMIUM_REVIEW_PRICES } from "@/lib/plans";
 import {
@@ -19,7 +20,7 @@ import { COMPANY_STAGE_LABEL, STAFF_ROLE_LABEL, type CompanyStage, type GateId }
 import { dateTime } from "@/lib/format";
 import { RECOMMENDATION_LABEL, RECOMMENDATIONS, type InputStage, type Recommendation } from "./engine";
 import { inputStageFor } from "./inputs";
-import { AI_DRAFT_TARGET_MINUTES } from "./tiers";
+import { AI_DRAFT_TARGET_MINUTES, type OrderSource } from "./tiers";
 
 // ---------- price and promise ----------
 
@@ -32,6 +33,24 @@ export function premiumPriceCents(stage: CompanyStage): number {
 /** "5 business days from complete material", the delivery promise for a stage. */
 export function promiseText(stage: CompanyStage): string {
   return `${promiseBusinessDays(stage)} business days from complete material`;
+}
+
+/** The order fields that say who an order is for and where they follow it. */
+export type OrderOrigin = { id: string; source: OrderSource; applicationId: string | null };
+
+/**
+ * The page where the customer follows an order: the application page for a review an
+ * investor requested on an inbound application, otherwise the founder's order page.
+ */
+export function orderPagePath(workspaceSlug: string, order: OrderOrigin): string {
+  return order.source === "inbound_application" && order.applicationId
+    ? `/w/${workspaceSlug}/portfolio/applications/${order.applicationId}`
+    : `/w/${workspaceSlug}/raise/evaluations/${order.id}`;
+}
+
+/** An order an investor requested on an inbound application: reviewers' questions go to them. */
+export function isInvestorReview(order: Pick<OrderOrigin, "source" | "applicationId">): boolean {
+  return order.source === "inbound_application" && order.applicationId !== null;
 }
 
 type PaymentFields = { tier: string; state: OrderState; paidAt: Date | null; priceCents: number };
@@ -259,4 +278,12 @@ export function premiumSteps(o: PremiumStepInput): OrderStep[] {
       : { key: "shared", label: "Shared", state: "upcoming", detail: released ? "Only with investors you choose" : "Not yet" };
 
   return [ordered, draft, review, questions, release, shared];
+}
+
+/**
+ * The steps of a review an investor requested on an application: the Premium steps without
+ * sharing, since the signed scorecard stays with the investor's team.
+ */
+export function applicationReviewSteps(o: Omit<PremiumStepInput, "activeShares" | "isRereview">): OrderStep[] {
+  return premiumSteps({ ...o, isRereview: false, activeShares: 0 }).filter((step) => step.key !== "shared");
 }

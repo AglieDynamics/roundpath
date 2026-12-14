@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  applicationReviewSteps,
   awaitingPayment,
   founderGates,
   FORMER_REVIEWER,
+  isInvestorReview,
+  orderPagePath,
   premiumPriceCents,
   premiumSteps,
   promiseText,
@@ -192,5 +195,28 @@ describe("premiumSteps", () => {
     expect(steps[0]).toMatchObject({ state: "done" });
     expect(steps[0]!.detail).toMatch(/^Free re-review/);
     expect(steps[1]!.state).toBe("current");
+  });
+});
+
+describe("where an order is followed", () => {
+  const order = { id: "6f0c1a52-6b7e-4f39-9b8f-2a4c1d1e0b11", applicationId: null };
+
+  it("sends founders to their order page", () => {
+    expect(orderPagePath("acme", { ...order, source: "founder" })).toBe(`/w/acme/raise/evaluations/${order.id}`);
+    expect(isInvestorReview({ source: "founder", applicationId: null })).toBe(false);
+  });
+
+  it("sends investors to the application they asked a review of", () => {
+    const review = { ...order, source: "inbound_application" as const, applicationId: "0d6c2f9e-3a1b-4c55-8e2d-7f9a1b3c5d70" };
+    expect(orderPagePath("northfield", review)).toBe("/w/northfield/portfolio/applications/0d6c2f9e-3a1b-4c55-8e2d-7f9a1b3c5d70");
+    expect(isInvestorReview(review)).toBe(true);
+  });
+});
+
+describe("applicationReviewSteps", () => {
+  it("follows the Premium steps without sharing", () => {
+    const steps = applicationReviewSteps(base);
+    expect(steps.map((step) => step.key)).toEqual(["ordered", "draft", "review", "questions", "released"]);
+    expect(steps[0]).toMatchObject({ state: "current", detail: "Waiting for payment" });
   });
 });

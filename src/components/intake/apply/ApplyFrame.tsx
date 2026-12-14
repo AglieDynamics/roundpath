@@ -18,18 +18,24 @@ function accentStyle(accent: string | null): AccentStyle | undefined {
 /**
  * Page frame for the public pitch form. Hosted: a slim bar naming the investor, the accent rule
  * and a footer. Embedded (?embed=1): the form alone, reporting its height to the page around it.
+ * `sharesScorecard`: the investor sends founders their deck scorecard, so the footer says who sees it.
  */
 export function ApplyFrame({
   investorName,
   accent,
   embedded,
+  sharesScorecard = false,
   children,
 }: {
   investorName: string | null;
   accent: string | null;
   embedded: boolean;
+  sharesScorecard?: boolean;
   children: ReactNode;
 }) {
+  const privacy = sharesScorecard
+    ? "Decks and scorecards stay private to you and the investor you apply to."
+    : "Decks and scorecards stay private to the investor you apply to.";
   if (embedded) {
     return (
       <div className={s.embedded} style={accentStyle(accent)}>
@@ -49,9 +55,7 @@ export function ApplyFrame({
         <p>{investorName ? <><b>{investorName}</b> takes applications through RoundPath</> : "RoundPath"}</p>
       </header>
       <main className={s.main}>{children}</main>
-      <footer className={s.footer}>
-        Applications run on RoundPath. Decks and scorecards stay private to the investor you apply to.
-      </footer>
+      <footer className={s.footer}>Applications run on RoundPath. {privacy}</footer>
     </div>
   );
 }

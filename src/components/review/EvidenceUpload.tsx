@@ -17,7 +17,7 @@ type UploadState = { kind: "idle" } | { kind: "uploading"; name: string; ratio: 
  * Attaches a working file to the open gate: straight to storage with real progress, then
  * checked on the server and kept with the order.
  */
-export function EvidenceUpload({ orderId, gate }: { orderId: string; gate: GateId }) {
+export function EvidenceUpload({ orderId, gate, customer }: { orderId: string; gate: GateId; customer: "founder" | "investor" }) {
   const input = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
   const [state, setState] = useState<UploadState>({ kind: "idle" });
@@ -71,7 +71,7 @@ export function EvidenceUpload({ orderId, gate }: { orderId: string; gate: GateI
           }}
         />
         <span id={`evidence-${gate}-hint`} className={ui.hint}>
-          {RULE.label}. Kept with the order; the founder doesn’t see it.
+          {RULE.label}. Kept with the order; the {customer} doesn’t see it.
         </span>
       </label>
       {state.kind === "uploading" ? (

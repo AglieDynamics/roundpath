@@ -12,6 +12,7 @@ import { RECOMMENDATIONS } from "@/lib/evaluate/engine";
 import { evaluationViewFor } from "@/lib/evaluate/orders";
 import { env } from "@/lib/env";
 import { beginUpload, finishUpload, UPLOAD_RULES } from "@/lib/files";
+import { orderPagePath } from "@/lib/evaluate/premium";
 import { absoluteUrl } from "@/lib/http";
 import { enqueueJob } from "@/lib/jobs/queue";
 import { authorizeStaff, ReviewRejected, toReviewActionError, type StaffContext } from "@/lib/review/access";
@@ -235,7 +236,7 @@ export async function beginEvidenceUploadAction(
     const { gate, ...file } = parsed.data;
 
     const workspaceId = await onOpenGate(staff, id.data, gate, async ({ order }) => order.workspaceId);
-    // Kept with the order: stored in the founder's workspace, uploaded by the reviewer.
+    // Kept with the order: stored in the customer's workspace, uploaded by the reviewer.
     const upload = await beginUpload({ workspaceId, userId: staff.user.id, purpose: "order_input", ...file });
     return ok(upload);
   } catch (error) {
@@ -382,14 +383,14 @@ const sendBackSchema = z.object({
   reason: z
     .string()
     .trim()
-    .min(SEND_BACK_REASON_MIN_LENGTH, `Say why in at least ${SEND_BACK_REASON_MIN_LENGTH} characters; the founder sees it.`)
+    .min(SEND_BACK_REASON_MIN_LENGTH, `Say why in at least ${SEND_BACK_REASON_MIN_LENGTH} characters; whoever ordered the review sees it.`)
     .max(TEXT_MAX),
 });
 
 /**
  * Sends the open gate back to the gate that must redo the work. That gate reopens with a new
- * due date and the reason; the gates after it lose their signatures and ticks. The founder
- * sees a note in the order thread.
+ * due date and the reason; the gates after it lose their signatures and ticks. The customer
+ * (founder, or the investor of an inbound application) sees a note in the order thread.
  */
 export async function sendBackAction(orderId: string, input: z.input<typeof sendBackSchema>): Promise<ActionResult> {
   try {
@@ -425,7 +426,7 @@ export async function sendBackAction(orderId: string, input: z.input<typeof send
   }
 }
 
-// ---------- questions to the founder ----------
+// ---------- questions to the customer ----------
 
 const questionSchema = z.object({
   gate: gateSchema,
@@ -433,8 +434,10 @@ const questionSchema = z.object({
 });
 
 /**
- * Asks the founder a question from the open gate. The delivery clock pauses and the order
- * waits on the founder until they answer; the workspace owners are emailed a link.
+ * Asks the customer a question from the open gate: the founder, or for an inbound application
+ * the investor who requested the review. The delivery clock pauses and the order waits on them
+ * until they answer; the workspace's owners are emailed a link to where they answer (the order
+ * page, or the application page).
  */
 export async function askFounderAction(orderId: string, input: z.input<typeof questionSchema>): Promise<ActionResult> {
   try {
@@ -465,8 +468,8 @@ export async function askFounderAction(orderId: string, input: z.input<typeof qu
       .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
       .where(and(eq(workspaceMembers.workspaceId, asked.order.workspaceId), eq(workspaceMembers.role, "owner")));
     for (const owner of owners) {
-      const url = absoluteUrl(`/w/${owner.slug}/raise/evaluations/${asked.order.id}`, env.APP_URL);
-      const email = questionEmail({ company: asked.order.companyName, gate, question, url });
+      const url = absoluteUrl(orderPagePath(owner.slug, asked.order), env.APP_URL);
+      const email = questionEmail({ company: asked.order.companyName, gate, question, url, customer: asked.order.customer });
       await enqueueJob("email.send", { to: owner.email, ...email }, { dedupeKey: `review.question:${asked.messageId}:${owner.userId}` });
     }
     refresh();

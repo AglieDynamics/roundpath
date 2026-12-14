@@ -6,6 +6,8 @@ import type { evaluationOrders } from "@/db/schema";
 
 export type EvaluationTier = (typeof evaluationOrders.$inferSelect)["tier"];
 export type OrderState = (typeof evaluationOrders.$inferSelect)["state"];
+/** Who an order is for: a founder's own evaluation, an investor's inbound application, or a deal. */
+export type OrderSource = (typeof evaluationOrders.$inferSelect)["source"];
 
 /** Tiers a founder orders without paying: Snapshot is free, Pro comes with Founder Pro. */
 export const FOUNDER_TIERS = ["snapshot", "pro"] as const satisfies readonly EvaluationTier[];
@@ -24,6 +26,10 @@ export function isOrderableTier(value: string | undefined): value is EvaluationT
 
 export const PAYMENTS_NOT_READY = "Card payments aren’t set up yet, so Premium can’t be ordered. Snapshot and Pro work as usual.";
 
+/** Why an investor can't buy a human review of an application right now. */
+export const REVIEW_PAYMENTS_NOT_READY =
+  "Card payments aren’t set up yet, so a human review can’t be bought right now. The AI scorecard works as usual.";
+
 export const TIER_LABEL: Record<EvaluationTier, string> = { snapshot: "Snapshot", pro: "Pro", premium: "Premium" };
 
 export const TIER_SUMMARY: Record<EvaluationTier, string> = {
@@ -31,6 +37,9 @@ export const TIER_SUMMARY: Record<EvaluationTier, string> = {
   pro: "The full scorecard, red flags, a valuation range and an IC memo, with every figure cited to its file and page.",
   premium: "Pro, checked and signed by named human reviewers through six review gates.",
 };
+
+/** The label every shared AI-only scorecard carries, so nobody reads it as a reviewed report. */
+export const AI_SCORECARD_LABEL = "AI scorecard, not reviewed by RoundPath reviewers";
 
 export const EVALUATION_DISCLAIMER =
   "This evaluation is an opinion on the material provided, not investment advice or a valuation for accounting or tax.";

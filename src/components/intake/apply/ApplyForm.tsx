@@ -46,11 +46,14 @@ export function ApplyForm({
   investorName,
   questions,
   countries,
+  sharesScorecard,
 }: {
   slug: string;
   investorName: string;
   questions: FormQuestion[];
   countries: string[];
+  /** The investor sends founders their deck scorecard once it's ready. */
+  sharesScorecard: boolean;
 }) {
   const [sectors, setSectors] = useState<string[]>([]);
   const [oneLinerLength, setOneLinerLength] = useState(0);
@@ -258,10 +261,18 @@ export function ApplyForm({
             <li key={f.key}>{f.label}</li>
           ))}
         </ul>
-        <p>
-          {investorName} also gets a fit score against their thesis and a scorecard of your deck. Your deck and the scorecard stay
-          private to {investorName}: they are never added to the RoundPath directory or used to train models.
-        </p>
+        {sharesScorecard ? (
+          <p>
+            {investorName} also gets a fit score against their thesis and a scorecard of your deck. You receive the scorecard too: we
+            email you a private link to it once it’s ready. Your deck and the scorecard stay private to you and {investorName}: they
+            are never added to the RoundPath directory or used to train models.
+          </p>
+        ) : (
+          <p>
+            {investorName} also gets a fit score against their thesis and a scorecard of your deck. Your deck and the scorecard stay
+            private to {investorName}: they are never added to the RoundPath directory or used to train models.
+          </p>
+        )}
         <Checkbox
           id="consent"
           name="consent"

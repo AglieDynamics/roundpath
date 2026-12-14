@@ -1,21 +1,24 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb, type Tx } from "@/db";
 import { evaluationOrders, files, orderMessages, reviewGates, scoreOverrides, user, workspaceMembers, workspaces } from "@/db/schema";
+import { recordAudit } from "@/lib/audit";
 import { sha256Hex } from "@/lib/crypto";
 import { env } from "@/lib/env";
 import { absoluteUrl } from "@/lib/http";
 import { enqueueJob } from "@/lib/jobs/queue";
-import { gateName, gateRole } from "@/lib/review/rules";
+import { gateName, gateRole, openGate, resumeClock } from "@/lib/review/rules";
 import { STAFF_ROLE_LABEL, type GateId } from "@/lib/taxonomy";
 import { latestEvaluation, type OrderRow } from "./orders";
-import { releasedReview, type GateRow, type ReleasedReview } from "./premium";
+import { isInvestorReview, orderPagePath, releasedReview, type GateRow, type ReleasedReview } from "./premium";
 import { canonicalReport, type ReportContent } from "./report-hash";
 
 /**
- * Premium reads for the founder's order page and the shared report: the review gates, the
- * order thread, the signed review record and the report content its hash covers. Callers
- * scope the order to their workspace first; queries here start from that order.
+ * Premium reads and the customer's side of the thread, for the founder's order page, the
+ * application page of a review an investor requested, and the shared report: the review
+ * gates, the order thread and answers to it, the signed review record and the report content
+ * its hash covers. Callers scope the order to their workspace first; queries here start from
+ * that order.
  */
 
 export async function gateRows(orderId: string, tx?: Tx): Promise<GateRow[]> {
@@ -117,6 +120,87 @@ export function questionCounts(thread: readonly ThreadMessage[]): { asked: numbe
   return { asked: questions.length, open: questions.filter((m) => m.answeredAt === null).length };
 }
 
+export const ANSWER_MAX = 5000;
+export const MAX_ANSWER_FILES = 10;
+
+/**
+ * Answers the reviewers' open questions for the customer: the answer (text and ready
+ * evidence files of the order's workspace) goes into the order thread, every open question is
+ * marked answered, the paused clock restarts and the order goes back in review, all in one
+ * transaction; then the reviewer holding the open gate is told. False when no question is
+ * open any more. Callers validate the input and check the files belong to the workspace.
+ */
+export async function answerOrderQuestions(
+  order: OrderRow,
+  by: { userId: string },
+  answer: { body: string; fileIds: readonly string[] },
+): Promise<boolean> {
+  const answered = await getDb().transaction(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(evaluationOrders)
+      .where(and(eq(evaluationOrders.id, order.id), eq(evaluationOrders.workspaceId, order.workspaceId)))
+      .for("update");
+    if (current?.state !== "questions") return null;
+    const now = new Date();
+    const [message] = await tx
+      .insert(orderMessages)
+      .values({ orderId: current.id, author: "founder", authorId: by.userId, body: answer.body, fileIds: [...answer.fileIds], createdAt: now })
+      .returning({ id: orderMessages.id });
+    if (!message) throw new Error(`Answer insert on order ${current.id} returned no row`);
+    const questions = await tx
+      .update(orderMessages)
+      .set({ answeredAt: now })
+      .where(and(eq(orderMessages.orderId, current.id), eq(orderMessages.isQuestion, true), isNull(orderMessages.answeredAt)))
+      .returning({ id: orderMessages.id });
+    await tx
+      .update(evaluationOrders)
+      .set({ state: "in_review", ...resumeClock(current, now) })
+      .where(eq(evaluationOrders.id, current.id));
+    await recordAudit(
+      {
+        workspaceId: current.workspaceId,
+        actorType: "user",
+        actorId: by.userId,
+        action: "evaluation_order.answer",
+        targetType: "evaluation_order",
+        targetId: current.id,
+        meta: { messageId: message.id, questionsAnswered: questions.length, files: answer.fileIds.length },
+      },
+      tx,
+    );
+    return message.id;
+  });
+  if (!answered) return false;
+  await notifyOpenGateReviewer(order, answered);
+  return true;
+}
+
+/** Tells the reviewer holding the open gate that the customer answered and the clock runs again. */
+async function notifyOpenGateReviewer(order: OrderRow, messageId: string): Promise<void> {
+  const gates = await gateRows(order.id);
+  const open = openGate(gates);
+  const assigneeId = gates.find((g) => g.gate === open)?.assigneeId;
+  if (!open || !assigneeId) return;
+  const [reviewer] = await getDb().select({ email: user.email }).from(user).where(eq(user.id, assigneeId)).limit(1);
+  if (!reviewer) return;
+  const who = isInvestorReview(order) ? "investor" : "founder";
+  await enqueueJob(
+    "email.send",
+    {
+      to: reviewer.email,
+      subject: `${order.companyName}: the ${who} answered`,
+      text: [
+        `The ${who} answered the open questions on the Premium ${who === "investor" ? "review" : "evaluation"} of ${order.companyName}, where you hold ${open} ${gateName(open)}.`,
+        "The delivery clock is running again.",
+        "",
+        absoluteUrl(`/review/orders/${order.id}`, env.APP_URL),
+      ].join("\n"),
+    },
+    { dedupeKey: `premium.answer:${messageId}` },
+  );
+}
+
 // ---------- re-reviews ----------
 
 /** The free re-review already requested for an order, if any. */
@@ -134,11 +218,12 @@ export async function rereviewFor(orderId: string, workspaceId: string, tx?: Tx)
 
 /**
  * Emails the workspace's owners and the member who ordered (while still a member), each once
- * per dedupe key, with a link to the order. Pass the transaction that records what the email
- * reports, so it is queued only if that commits.
+ * per dedupe key, with a link to where they follow the order (its order page, or the
+ * application page for an investor's review). Pass the transaction that records what the
+ * email reports, so it is queued only if that commits.
  */
 export async function emailOrderTeam(
-  order: Pick<OrderRow, "id" | "workspaceId" | "orderedBy">,
+  order: Pick<OrderRow, "id" | "workspaceId" | "orderedBy" | "source" | "applicationId">,
   message: { subject: string; lines: string[]; dedupeKey: string },
   tx?: Tx,
 ): Promise<void> {
@@ -151,7 +236,7 @@ export async function emailOrderTeam(
     .from(workspaceMembers)
     .innerJoin(user, eq(user.id, workspaceMembers.userId))
     .where(and(eq(workspaceMembers.workspaceId, order.workspaceId), or(eq(workspaceMembers.role, "owner"), isOrderer)));
-  const link = absoluteUrl(`/w/${workspace.slug}/raise/evaluations/${order.id}`, env.APP_URL);
+  const link = absoluteUrl(orderPagePath(workspace.slug, order), env.APP_URL);
   const text = [...message.lines, "", link].join("\n");
   for (const recipient of recipients) {
     await enqueueJob(
@@ -165,8 +250,9 @@ export async function emailOrderTeam(
 // ---------- the report a hash covers ----------
 
 /**
- * Everything a released Premium report shows, as stored now. Null when the order isn't
- * released or has no evaluation.
+ * Everything a released report shows, as stored now: for Premium the evaluation, overrides and
+ * gate signatures; for an AI-only scorecard the evaluation alone (it has neither). Null when
+ * the order isn't released or has no evaluation.
  */
 export async function loadReportContent(order: Pick<OrderRow, "id" | "releasedAt">): Promise<ReportContent | null> {
   if (!order.releasedAt) return null;

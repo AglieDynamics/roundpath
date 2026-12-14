@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptFor, checkUpload, contentTypeOf, matchesSignature, UploadRejected } from "./upload-rules";
+import { acceptFor, checkUpload, contentTypeOf, matchesSignature, SIGNATURE_BYTES, UploadRejected } from "./upload-rules";
 
 const bytes = (s: string | number[]) => (typeof s === "string" ? new TextEncoder().encode(s) : Uint8Array.from(s));
 
@@ -11,6 +11,14 @@ describe("checkUpload", () => {
     expect(() => checkUpload("deck", "image/png", 1000)).toThrow(UploadRejected);
     expect(() => checkUpload("deck", "application/pdf", 0)).toThrow(UploadRejected);
     expect(() => checkUpload("deck", "application/pdf", 51 * 1024 ** 2)).toThrow(/too large/);
+  });
+  it("takes PNG, JPEG and WebP logos up to 1 MB, never SVG", () => {
+    expect(() => checkUpload("logo", "image/png", 1024 ** 2)).not.toThrow();
+    expect(() => checkUpload("logo", "image/jpeg", 40_000)).not.toThrow();
+    expect(() => checkUpload("logo", "image/webp", 40_000)).not.toThrow();
+    expect(() => checkUpload("logo", "image/png", 1024 ** 2 + 1)).toThrow(/too large/);
+    expect(() => checkUpload("logo", "image/svg+xml", 2_000)).toThrow(/isn’t accepted/);
+    expect(() => checkUpload("logo", "image/gif", 2_000)).toThrow(UploadRejected);
   });
   it("allows spreadsheets in evaluation orders up to 200 MB", () => {
     const xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -27,6 +35,14 @@ describe("matchesSignature", () => {
     ).toBe(true);
     expect(matchesSignature("image/png", bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
     expect(matchesSignature("image/jpeg", bytes([0xff, 0xd8, 0xff, 0xe0]))).toBe(true);
+  });
+  it("recognises WebP by its RIFF container and WEBP form type", () => {
+    const webp = bytes([...new TextEncoder().encode("RIFF"), 0x24, 0, 0, 0, ...new TextEncoder().encode("WEBP")]);
+    expect(webp.length).toBe(SIGNATURE_BYTES);
+    expect(matchesSignature("image/webp", webp)).toBe(true);
+    expect(matchesSignature("image/webp", bytes([...new TextEncoder().encode("RIFF"), 0x24, 0, 0, 0, ...new TextEncoder().encode("WAVE")]))).toBe(false);
+    expect(matchesSignature("image/webp", webp.subarray(0, 8))).toBe(false);
+    expect(matchesSignature("image/png", bytes("<svg xmlns"))).toBe(false);
   });
   it("lets types without a known signature through", () => {
     expect(matchesSignature("text/csv", bytes("a,b,c\n"))).toBe(true);
@@ -47,5 +63,6 @@ describe("contentTypeOf and acceptFor", () => {
     expect(accept).toContain("application/pdf");
     expect(accept).toContain(".pptx");
     expect(acceptFor("deck").split(",")).toEqual(["application/pdf", ".pdf"]);
+    expect(acceptFor("logo").split(",")).toEqual(["image/png", "image/jpeg", "image/webp", ".png", ".jpg", ".jpeg", ".webp"]);
   });
 });

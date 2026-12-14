@@ -24,6 +24,7 @@ export function OpenGatePanel({
   dimensions,
   aiCall,
   now,
+  customer,
 }: {
   orderId: string;
   row: GateRecord;
@@ -36,6 +37,8 @@ export function OpenGatePanel({
   /** G5: what the AI draft recommends, for reference. */
   aiCall: string | null;
   now: Date;
+  /** Who the review is for, for what the reviewer is told they see. */
+  customer: "founder" | "investor";
 }) {
   const late = row.dueAt !== null && row.dueAt < now;
   return (
@@ -62,7 +65,7 @@ export function OpenGatePanel({
             aiCall={aiCall}
           />
         ) : null}
-        <NotesEditor orderId={orderId} gate={row.gate} initial={row.notes ?? ""} />
+        <NotesEditor orderId={orderId} gate={row.gate} initial={row.notes ?? ""} customer={customer} />
         <div className={r.block}>
           <h3>Evidence</h3>
           {evidence.length > 0 ? (
@@ -79,7 +82,7 @@ export function OpenGatePanel({
           ) : (
             <p className={r.small}>No working files yet: the claim table, the annotated model or your adjustments.</p>
           )}
-          <EvidenceUpload orderId={orderId} gate={row.gate} />
+          <EvidenceUpload orderId={orderId} gate={row.gate} customer={customer} />
         </div>
         {dimensions ? (
           <div className={r.block}>
@@ -87,7 +90,14 @@ export function OpenGatePanel({
             <OverrideForm orderId={orderId} gate={row.gate} dimensions={dimensions} />
           </div>
         ) : null}
-        <GateDecision orderId={orderId} gate={gate(row.gate)} next={next ? gate(next) : null} blocker={blocker} targets={targets.map(gate)} />
+        <GateDecision
+          orderId={orderId}
+          gate={gate(row.gate)}
+          next={next ? gate(next) : null}
+          blocker={blocker}
+          targets={targets.map(gate)}
+          customer={customer}
+        />
       </div>
     </section>
   );

@@ -20,6 +20,7 @@ export function GateDecision({
   next,
   blocker,
   targets,
+  customer,
 }: {
   orderId: string;
   gate: Gate;
@@ -29,6 +30,8 @@ export function GateDecision({
   blocker: string | null;
   /** Gates this one can be sent back to: itself and every earlier gate. */
   targets: readonly Gate[];
+  /** Who receives the report and reads send-back reasons. */
+  customer: "founder" | "investor";
 }) {
   const [dialog, setDialog] = useState<"sign" | "send_back" | null>(null);
   const close = () => setDialog(null);
@@ -41,19 +44,31 @@ export function GateDecision({
         Send back
       </Button>
       <span id="sign-blocker" className={r.blocker}>
-        {blocker ?? (next ? `Ready to sign. ${next.label} opens next.` : "Ready to sign. Signing releases the report to the founder.")}
+        {blocker ?? (next ? `Ready to sign. ${next.label} opens next.` : `Ready to sign. Signing releases the report to the ${customer}.`)}
       </span>
       <Dialog open={dialog === "sign"} onClose={close} title={next ? `Sign ${gate.label}` : "Sign G6 and release"}>
-        <SignConfirm orderId={orderId} gate={gate} next={next} onDone={close} />
+        <SignConfirm orderId={orderId} gate={gate} next={next} customer={customer} onDone={close} />
       </Dialog>
       <Dialog open={dialog === "send_back"} onClose={close} title={`Send ${gate.id} back`}>
-        <SendBackForm orderId={orderId} from={gate} targets={targets} onDone={close} />
+        <SendBackForm orderId={orderId} from={gate} targets={targets} customer={customer} onDone={close} />
       </Dialog>
     </div>
   );
 }
 
-function SignConfirm({ orderId, gate, next, onDone }: { orderId: string; gate: Gate; next: Gate | null; onDone: () => void }) {
+function SignConfirm({
+  orderId,
+  gate,
+  next,
+  customer,
+  onDone,
+}: {
+  orderId: string;
+  gate: Gate;
+  next: Gate | null;
+  customer: "founder" | "investor";
+  onDone: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -61,7 +76,7 @@ function SignConfirm({ orderId, gate, next, onDone }: { orderId: string; gate: G
       <p>
         {next
           ? `Your name and the time are recorded against ${gate.label}, and ${next.label} opens with its own due date.`
-          : "Your name and the time are recorded against G6, the report is released to the founder now and the release can’t be undone."}
+          : `Your name and the time are recorded against G6, the report is released to the ${customer} now and the release can’t be undone.`}
       </p>
       {error ? <Alert tone="error">{error}</Alert> : null}
       <div className={r.dialogActions}>
@@ -86,7 +101,19 @@ function SignConfirm({ orderId, gate, next, onDone }: { orderId: string; gate: G
   );
 }
 
-function SendBackForm({ orderId, from, targets, onDone }: { orderId: string; from: Gate; targets: readonly Gate[]; onDone: () => void }) {
+function SendBackForm({
+  orderId,
+  from,
+  targets,
+  customer,
+  onDone,
+}: {
+  orderId: string;
+  from: Gate;
+  targets: readonly Gate[];
+  customer: "founder" | "investor";
+  onDone: () => void;
+}) {
   const [result, setResult] = useState<ActionResult | null>(null);
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
@@ -107,8 +134,8 @@ function SendBackForm({ orderId, from, targets, onDone }: { orderId: string; fro
   return (
     <form className={r.formStack} onSubmit={submit}>
       <p className={r.muted}>
-        The gate you pick reopens for its reviewer with a new due date. Gates after it lose their signatures and checks. The
-        founder sees the reason in the order thread.
+        The gate you pick reopens for its reviewer with a new due date. Gates after it lose their signatures and checks. The{" "}
+        {customer} sees the reason in the order thread.
       </p>
       {result && !result.ok ? <Alert tone="error">{result.error}</Alert> : null}
       <SelectField
@@ -126,7 +153,7 @@ function SendBackForm({ orderId, from, targets, onDone }: { orderId: string; fro
         value={reason}
         onChange={(e) => setReason(e.currentTarget.value)}
         error={errors.reason}
-        hint="Plain words: the founder reads this."
+        hint={`Plain words: the ${customer} reads this.`}
       />
       <div className={r.fieldFoot}>
         <span className={`num ${length < SEND_BACK_REASON_MIN_LENGTH ? r.short : ""}`}>

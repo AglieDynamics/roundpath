@@ -10,44 +10,58 @@ import { Alert } from "@/components/ui/States";
 import { evaluationViewFor } from "@/lib/evaluate/orders";
 import { loadReleasedReview } from "@/lib/evaluate/premium-orders";
 import { findLiveShare, verifyShare } from "@/lib/evaluate/shared-reports";
-import { EVALUATION_DISCLAIMER } from "@/lib/evaluate/tiers";
+import { AI_SCORECARD_LABEL, EVALUATION_DISCLAIMER } from "@/lib/evaluate/tiers";
 import { date } from "@/lib/format";
 
 /**
- * A released Premium report shared by the founder: the signed scorecard with the reviewers'
- * signatures, read without signing in. Citations aren't links here (the material stays
- * private). Each open is logged for the founder; turned-off links are not found.
+ * A shared report, read without signing in. Either a released Premium report the founder
+ * shared, with the reviewers' signatures, or the AI scorecard of a founder's application that
+ * the investor's pitch form shares with them, labelled as not reviewed by a person and showing
+ * the scorecard alone. Citations aren't links here (the material stays private). Each open is
+ * logged for the workspace that shared it; turned-off links are not found.
  */
 async function SharedReport({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const share = await findLiveShare(slug);
   if (!share) notFound();
+  const signed = share.kind === "signed";
   const [view, review, verification] = await Promise.all([
-    evaluationViewFor(share.order.id, { signed: true }),
-    loadReleasedReview(share.order),
+    evaluationViewFor(share.order.id, { signed }),
+    signed ? loadReleasedReview(share.order) : null,
     verifyShare(share),
   ]);
-  if (!view || !review) notFound();
+  if (!view || (signed && !review)) notFound();
+  const sharedBy = signed ? "the founder" : share.workspaceName;
 
   return (
     <PublicReportFrame company={share.order.companyName}>
       <header className={s.publicHead}>
-        <p className={s.eyebrow}>Premium evaluation · released {date(review.releasedAt)}</p>
+        <p className={s.eyebrow}>
+          {review ? `Premium evaluation · released ${date(review.releasedAt)}` : `AI scorecard · ${date(share.order.releasedAt)}`}
+        </p>
         <h1 className={s.publicTitle}>{view.company}</h1>
         <p className={s.muted}>
-          The AI draft was checked and signed by named RoundPath reviewers through six review gates. {EVALUATION_DISCLAIMER}
+          {signed
+            ? "The AI draft was checked and signed by named RoundPath reviewers through six review gates."
+            : `The scorecard of the deck you sent with your application to ${share.workspaceName}. Claude read the deck and scored it; no RoundPath reviewer checked it.`}{" "}
+          {EVALUATION_DISCLAIMER}
         </p>
         <div className={s.verifyLine}>
-          {verification.matches ? <Pill tone="ok">Signed and unchanged</Pill> : <Pill tone="danger">Changed since it was shared</Pill>}
+          {signed ? null : <Pill tone="accent">{AI_SCORECARD_LABEL}</Pill>}
+          {verification.matches ? (
+            <Pill tone="ok">{signed ? "Signed and unchanged" : "Unchanged since it was shared"}</Pill>
+          ) : (
+            <Pill tone="danger">Changed since it was shared</Pill>
+          )}
           <Link href={`/verify/${share.id}`}>See the verification page</Link>
         </div>
       </header>
       {verification.matches ? null : (
-        <Alert tone="error" title="This report changed after it was shared">
-          What you see differs from the signed report the founder shared. Ask them for a new link.
+        <Alert tone="error" title={signed ? "This report changed after it was shared" : "This scorecard changed after it was shared"}>
+          {`What you see differs from the ${signed ? "signed report" : "scorecard"} ${sharedBy} shared. Ask them for a new link.`}
         </Alert>
       )}
-      <ScorecardView view={view} review={review} />
+      <ScorecardView view={view} review={review ?? undefined} />
       <ReportViewLogger slug={slug} />
     </PublicReportFrame>
   );

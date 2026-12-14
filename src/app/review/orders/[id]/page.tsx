@@ -19,7 +19,7 @@ import { evaluationViewFor, orderMaterial } from "@/lib/evaluate/orders";
 import { TIER_LABEL } from "@/lib/evaluate/tiers";
 import { date, dateTime } from "@/lib/format";
 import { requireStaff } from "@/lib/review/access";
-import { CONSOLE_STATE_LABEL, gateLabel, isInReview, isRecommendation, isWorkingState, nextGate } from "@/lib/review/console";
+import { consoleStateLabel, customerNoun, gateLabel, isInReview, isRecommendation, isWorkingState, nextGate, originLabel } from "@/lib/review/console";
 import { getReviewOrder, hasOpenQuestion, loadGates, orderFilesById, orderOverrides, orderThread } from "@/lib/review/orders";
 import { activeReviewers } from "@/lib/review/roster";
 import { checkSign, effectivePromise, GATE_ORDER, openGate, slaStatus } from "@/lib/review/rules";
@@ -67,12 +67,14 @@ async function Workbench({ params }: Pick<PageProps<"/review/orders/[id]">, "par
     : null;
   const promise = effectivePromise(order.clock, now);
   const g5 = gates.find((g) => g.gate === "G5");
+  const customer = customerNoun(order.customer);
+  const origin = originLabel(order.customer);
 
   return (
     <Stack>
       <PageHeader
         title={order.companyName}
-        description={`${COMPANY_STAGE_LABEL[order.stage]} · ${TIER_LABEL[order.tier]} evaluation, ordered ${date(order.createdAt)}.`}
+        description={`${origin ? `${origin} · ` : ""}${COMPANY_STAGE_LABEL[order.stage]} · ${TIER_LABEL[order.tier]} evaluation, ordered ${date(order.createdAt)}.`}
         actions={
           <ButtonLink href="/review" variant="secondary">
             Back to the queue
@@ -80,7 +82,7 @@ async function Workbench({ params }: Pick<PageProps<"/review/orders/[id]">, "par
         }
       />
       <div className={r.statusBar}>
-        <Pill tone={inReview ? "accent" : order.state === "withdrawn" ? "neutral" : "ok"}>{CONSOLE_STATE_LABEL[order.state]}</Pill>
+        <Pill tone={inReview ? "accent" : order.state === "withdrawn" ? "neutral" : "ok"}>{consoleStateLabel(order.state, order.customer)}</Pill>
         {inReview ? <SlaPill status={slaStatus(order.clock, now)} /> : null}
         {order.rereviewOfOrderId ? <Pill tone="accent">Re-review</Pill> : null}
         {promise && order.state !== "withdrawn" ? (
@@ -107,7 +109,7 @@ async function Workbench({ params }: Pick<PageProps<"/review/orders/[id]">, "par
       ) : null}
       {order.state === "withdrawn" ? (
         <Alert tone="warn" title={order.withdrawnAt ? `Withdrawn ${dateTime(order.withdrawnAt)}` : "Withdrawn"}>
-          The founder withdrew this order, so the review has stopped. Everything here is read-only.
+          {`The ${customer} withdrew this order, so the review has stopped. Everything here is read-only.`}
         </Alert>
       ) : null}
       {order.releasedAt ? (
@@ -154,16 +156,17 @@ async function Workbench({ params }: Pick<PageProps<"/review/orders/[id]">, "par
               }
               aiCall={view ? `${view.recommendationLabel} (grade ${view.grade})` : null}
               now={now}
+              customer={customer}
             />
           ) : null}
 
           <section className={r.section} aria-labelledby="thread-title">
             <div className={r.sectionHead}>
-              <h2 id="thread-title">Thread with the founder</h2>
+              <h2 id="thread-title">{`Thread with the ${customer}`}</h2>
               {openQuestion ? <Pill tone="warn">Question waiting</Pill> : null}
             </div>
-            <OrderThread messages={thread} />
-            {mine ? <AskFounderForm orderId={order.id} gate={mine.gate} /> : null}
+            <OrderThread messages={thread} customer={customer} />
+            {mine ? <AskFounderForm orderId={order.id} gate={mine.gate} customer={customer} /> : null}
           </section>
 
           <section className={r.section} aria-labelledby="overrides-title">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accentTextColor, contrastRatio, isFormSlug, newQuestionId, pitchFormSettingsSchema, questionSchema } from "./form-rules";
+import { accentTextColor, contrastRatio, isFormSlug, logoPath, newQuestionId, pitchFormSettingsSchema, questionSchema } from "./form-rules";
 
 describe("form slugs", () => {
   it("accepts lowercase words joined by single hyphens", () => {
@@ -8,6 +8,12 @@ describe("form slugs", () => {
     expect(isFormSlug("-north")).toBe(false);
     expect(isFormSlug("north--field")).toBe(false);
     expect(isFormSlug("North")).toBe(false);
+  });
+
+  it("serves the logo from a path keyed by its file id", () => {
+    expect(logoPath("northfield", "6f0c1a52-6b7e-4f39-9b8f-2a4c1d1e0b11")).toBe(
+      "/api/intake/northfield/logo/6f0c1a52-6b7e-4f39-9b8f-2a4c1d1e0b11",
+    );
   });
 });
 
@@ -36,12 +42,20 @@ describe("pitchFormSettingsSchema", () => {
     intro: "",
     accentColor: "#0052FF",
     questions: [],
+    shareScorecardWithFounder: false,
     active: true,
   };
 
   it("normalises the slug, intro and colour", () => {
     expect(pitchFormSettingsSchema.parse(valid)).toMatchObject({ slug: "northfield", intro: null, accentColor: "#0052ff" });
     expect(pitchFormSettingsSchema.parse({ ...valid, accentColor: "" }).accentColor).toBeNull();
+  });
+
+  it("needs an explicit choice on sharing the scorecard with founders", () => {
+    expect(pitchFormSettingsSchema.parse({ ...valid, shareScorecardWithFounder: true }).shareScorecardWithFounder).toBe(true);
+    const withoutChoice: Record<string, unknown> = { ...valid };
+    delete withoutChoice.shareScorecardWithFounder;
+    expect(pitchFormSettingsSchema.safeParse(withoutChoice).success).toBe(false);
   });
 
   it("refuses repeated question ids and bad colours", () => {

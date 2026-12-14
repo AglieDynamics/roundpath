@@ -20,7 +20,8 @@ const NOT_APPLIED: ReadonlySet<WebhookOutcome> = new Set([
 
 /**
  * Stripe webhook endpoint. Verifies the signature against the raw body, then syncs the
- * subscription the event is about, or records a Premium evaluation payment. Answers 400
+ * subscription the event is about, or records a Premium payment (a founder's evaluation or an
+ * investor's review of an application). Answers 400
  * for a bad signature and 500 when processing fails, so Stripe retries; anything else is
  * acknowledged with 200.
  */

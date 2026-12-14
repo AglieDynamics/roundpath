@@ -9,10 +9,22 @@ import {
 import { Button } from "@/components/ui/Button";
 import { TextAreaField } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/States";
+import type { ActionResult } from "@/lib/action-result";
+import type { MaterialContentType } from "@/lib/evaluate/material";
 import { UPLOAD_RULES } from "@/lib/upload-rules";
 import s from "./evaluate.module.css";
-import { materialContentType, uploadDirect } from "./upload";
+import { materialContentType, uploadDirect, type UploadSteps } from "./upload";
 import { UploadRow, type UploadPhase } from "./UploadRow";
+
+/**
+ * The server actions behind an answer, bound to the order they answer: send it, and the two
+ * steps of uploading an evidence file. A founder's order uses its page's own actions instead.
+ */
+export type AnswerActions = {
+  answer: (input: { body: string; fileIds: string[] }) => Promise<ActionResult>;
+  beginUpload: UploadSteps<MaterialContentType>["begin"];
+  finishUpload: UploadSteps<MaterialContentType>["finish"];
+};
 
 const RULE = UPLOAD_RULES.order_input;
 const ACCEPT = ".pdf,.csv,.xlsx,.docx";
@@ -32,7 +44,21 @@ type Attachment = {
  * to storage with progress and are checked on the server before the answer can be sent.
  * Sending restarts the delivery clock.
  */
-export function AnswerForm({ slug, orderId }: { slug: string; orderId: string }) {
+/** The founder's order (answered through its own actions), or `actions` for anything else, e.g. an investor's review. */
+export type AnswerTarget = { slug: string; orderId: string } | { actions: AnswerActions };
+
+function stepsFor(target: AnswerTarget): AnswerActions {
+  if ("actions" in target) return target.actions;
+  const { slug, orderId } = target;
+  return {
+    answer: (input) => answerQuestionsAction(slug, orderId, input),
+    beginUpload: (meta) => beginAnswerUploadAction(slug, orderId, meta),
+    finishUpload: (fileId) => finishAnswerUploadAction(slug, orderId, fileId),
+  };
+}
+
+export function AnswerForm(target: AnswerTarget) {
+  const actions = stepsFor(target);
   const [body, setBody] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -71,10 +97,7 @@ export function AnswerForm({ slug, orderId }: { slug: string; orderId: string })
       const outcome = await uploadDirect(
         file,
         contentType,
-        {
-          begin: (meta) => beginAnswerUploadAction(slug, orderId, meta),
-          finish: (fileId) => finishAnswerUploadAction(slug, orderId, fileId),
-        },
+        { begin: actions.beginUpload, finish: actions.finishUpload },
         (phase, progress) => update(key, { phase, progress }),
         controller.signal,
       );
@@ -102,7 +125,7 @@ export function AnswerForm({ slug, orderId }: { slug: string; orderId: string })
       return;
     }
     start(async () => {
-      const result = await answerQuestionsAction(slug, orderId, { body, fileIds });
+      const result = await actions.answer({ body, fileIds });
       if (!result.ok) {
         setError(result.error);
         setFieldError(result.fieldErrors?.body);

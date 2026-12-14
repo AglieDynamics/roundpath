@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FormPreview } from "@/components/intake/form-settings/FormPreview";
+import { LogoUpload } from "@/components/intake/form-settings/LogoUpload";
 import { PitchFormSettingsForm, type PitchFormInitial } from "@/components/intake/form-settings/PitchFormSettingsForm";
 import { ShareLinks } from "@/components/intake/form-settings/ShareLinks";
 import { ButtonLink } from "@/components/ui/Button";
@@ -11,6 +12,7 @@ import { canUse, canView } from "@/lib/entitlements";
 import { env } from "@/lib/env";
 import { isFormSlug } from "@/lib/intake/form-rules";
 import { loadPitchForm } from "@/lib/intake/forms";
+import { loadFormLogo } from "@/lib/intake/logo";
 import { hasRole, requireWorkspace } from "@/lib/session";
 import { slugify } from "@/lib/slug";
 
@@ -33,7 +35,7 @@ async function PitchFormSettings({ params }: { params: Promise<{ slug: string }>
     );
   }
 
-  const form = await loadPitchForm(ctx.workspace.id);
+  const [form, logo] = await Promise.all([loadPitchForm(ctx.workspace.id), loadFormLogo(ctx.workspace.id)]);
   const appUrl = env.APP_URL;
   const name = ctx.workspace.name;
   const defaultSlug = isFormSlug(ctx.workspace.slug) ? ctx.workspace.slug : slugify(name);
@@ -64,6 +66,7 @@ async function PitchFormSettings({ params }: { params: Promise<{ slug: string }>
     intro: form?.intro ?? "",
     accentColor: form?.accentColor ?? "",
     questions: form?.questions ?? [],
+    shareScorecardWithFounder: form?.shareScorecardWithFounder ?? false,
     active: form?.active ?? true,
   };
 
@@ -84,6 +87,13 @@ async function PitchFormSettings({ params }: { params: Promise<{ slug: string }>
       ) : (
         <EmptyState title="Your form isn’t live yet">Check the settings below and save. Your link works as soon as you do.</EmptyState>
       )}
+      <Card title="Logo">
+        {form ? (
+          <LogoUpload slug={slug} investorName={name} logo={logo} locked={locked} />
+        ) : (
+          <p>Save the form settings below first, then add your logo.</p>
+        )}
+      </Card>
       <Card title="Form settings">
         <PitchFormSettingsForm slug={slug} appUrl={appUrl} investorName={name} initial={initial} locked={locked} />
       </Card>

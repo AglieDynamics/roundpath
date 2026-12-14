@@ -2,11 +2,22 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, type Tx } from "@/db";
-import { evaluationOrders, files, orderMessages, reviewGates, scoreOverrides, user } from "@/db/schema";
+import { evaluationOrders, files, orderMessages, reviewGates, scoreOverrides, user, workspaces } from "@/db/schema";
 import { criterion, DIMENSION_IDS, type DimensionId } from "@/lib/evaluate/engine";
 import type { GateId } from "@/lib/taxonomy";
 import { visibleOrders, type StaffContext } from "./access";
-import { allGates, IN_REVIEW_STATES, isConsoleState, isInReview, RELEASED_STATES, type ConsoleState, type InReviewState, type QueueEntry } from "./console";
+import {
+  allGates,
+  IN_REVIEW_STATES,
+  isConsoleState,
+  isInReview,
+  orderCustomer,
+  RELEASED_STATES,
+  type ConsoleState,
+  type InReviewState,
+  type OrderCustomer,
+  type QueueEntry,
+} from "./console";
 import type { DeliveryClock, GateState } from "./rules";
 
 /**
@@ -17,12 +28,16 @@ import type { DeliveryClock, GateState } from "./rules";
 type Reader = ReturnType<typeof getDb> | Tx;
 
 /**
- * The order columns the console reads. Price, refund, Stripe and payment fields are left out
- * on purpose: reviewers never see what the founder paid, so the verdict can't follow it.
+ * The order columns the console reads, with the name of the workspace it is for (shown for
+ * an investor's inbound application). Price, refund, Stripe and payment fields are left out
+ * on purpose: reviewers never see what the customer paid, so the verdict can't follow it.
  */
 const ORDER_COLUMNS = {
   id: evaluationOrders.id,
   workspaceId: evaluationOrders.workspaceId,
+  workspaceName: workspaces.name,
+  source: evaluationOrders.source,
+  applicationId: evaluationOrders.applicationId,
   tier: evaluationOrders.tier,
   state: evaluationOrders.state,
   companyName: evaluationOrders.companyName,
@@ -37,16 +52,22 @@ const ORDER_COLUMNS = {
   createdAt: evaluationOrders.createdAt,
 };
 
-type OrderColumns = Pick<typeof evaluationOrders.$inferSelect, keyof typeof ORDER_COLUMNS>;
+type OrderColumns = Pick<typeof evaluationOrders.$inferSelect, Exclude<keyof typeof ORDER_COLUMNS, "workspaceName">> & {
+  workspaceName: string;
+};
 
-export type ReviewOrder = Omit<OrderColumns, "state" | "promisedAt" | "pausedMs" | "clockPausedAt"> & {
+export type ReviewOrder = Omit<OrderColumns, "state" | "promisedAt" | "pausedMs" | "clockPausedAt" | "workspaceName"> & {
   state: ConsoleState;
   clock: DeliveryClock;
+  /** Who the review is for: the founder who ordered it, or the investor whose inbound application it is. */
+  customer: OrderCustomer;
 };
 
 /** Null for a state the console never opens; `visibleOrders` already filters those out. */
-function toReviewOrder({ state, promisedAt, pausedMs, clockPausedAt, ...rest }: OrderColumns): ReviewOrder | null {
-  return isConsoleState(state) ? { ...rest, state, clock: { promisedAt, pausedMs, clockPausedAt } } : null;
+function toReviewOrder({ state, promisedAt, pausedMs, clockPausedAt, workspaceName, ...rest }: OrderColumns): ReviewOrder | null {
+  return isConsoleState(state)
+    ? { ...rest, state, clock: { promisedAt, pausedMs, clockPausedAt }, customer: orderCustomer(rest.source, workspaceName) }
+    : null;
 }
 
 /** One Premium order the reviewer may open, or null. */
@@ -54,6 +75,7 @@ export async function getReviewOrder(staff: StaffContext, orderId: string): Prom
   const [row] = await getDb()
     .select(ORDER_COLUMNS)
     .from(evaluationOrders)
+    .innerJoin(workspaces, eq(workspaces.id, evaluationOrders.workspaceId))
     .where(and(eq(evaluationOrders.id, orderId), visibleOrders(staff)))
     .limit(1);
   return row ? toReviewOrder(row) : null;
@@ -64,8 +86,9 @@ export async function lockReviewOrder(tx: Tx, staff: StaffContext, orderId: stri
   const [row] = await tx
     .select(ORDER_COLUMNS)
     .from(evaluationOrders)
+    .innerJoin(workspaces, eq(workspaces.id, evaluationOrders.workspaceId))
     .where(and(eq(evaluationOrders.id, orderId), visibleOrders(staff)))
-    .for("update")
+    .for("update", { of: evaluationOrders })
     .limit(1);
   return row ? toReviewOrder(row) : null;
 }
@@ -133,7 +156,7 @@ export async function loadGates(orderId: string, db: Reader = getDb()): Promise<
   return allGates(rows, blankGate);
 }
 
-/** Whether a reviewer question on the order is still waiting for the founder. */
+/** Whether a reviewer question on the order is still waiting for the customer. */
 export async function hasOpenQuestion(orderId: string, db: Reader = getDb()): Promise<boolean> {
   const [row] = await db
     .select({ id: orderMessages.id })
@@ -148,16 +171,20 @@ export async function hasOpenQuestion(orderId: string, db: Reader = getDb()): Pr
 export type QueueGate = GateState & { dueAt: Date | null; assigneeName: string | null };
 
 export type QueueOrder = Omit<QueueEntry, "gates"> &
-  Pick<ReviewOrder, "id" | "companyName" | "stage" | "tier" | "rereviewOfOrderId"> & { state: InReviewState; gates: QueueGate[] };
+  Pick<ReviewOrder, "id" | "companyName" | "stage" | "tier" | "rereviewOfOrderId" | "customer"> & { state: InReviewState; gates: QueueGate[] };
 
 function blankQueueGate(gate: GateId): QueueGate {
   return { gate, status: "pending", assigneeId: null, signedBy: null, dueAt: null, assigneeName: null };
 }
 
-/** Premium orders with the review team (AI draft, in review, waiting on the founder). Unsorted. */
+/** Premium orders with the review team (AI draft, in review, waiting on the customer). Unsorted. */
 export async function listQueue(staff: StaffContext): Promise<QueueOrder[]> {
   const db = getDb();
-  const orders = await db.select(ORDER_COLUMNS).from(evaluationOrders).where(visibleOrders(staff, IN_REVIEW_STATES));
+  const orders = await db
+    .select(ORDER_COLUMNS)
+    .from(evaluationOrders)
+    .innerJoin(workspaces, eq(workspaces.id, evaluationOrders.workspaceId))
+    .where(visibleOrders(staff, IN_REVIEW_STATES));
   if (orders.length === 0) return [];
   const gateRows = await db
     .select({
@@ -187,6 +214,7 @@ export async function listQueue(staff: StaffContext): Promise<QueueOrder[]> {
       tier: order.tier,
       state: order.state,
       rereviewOfOrderId: order.rereviewOfOrderId,
+      customer: order.customer,
       clock: order.clock,
       createdAt: order.createdAt,
       gates: allGates(
@@ -197,7 +225,7 @@ export async function listQueue(staff: StaffContext): Promise<QueueOrder[]> {
   });
 }
 
-export type ReleasedOrder = Pick<ReviewOrder, "id" | "companyName" | "stage" | "rereviewOfOrderId" | "clock"> & {
+export type ReleasedOrder = Pick<ReviewOrder, "id" | "companyName" | "stage" | "rereviewOfOrderId" | "clock" | "customer"> & {
   releasedAt: Date;
   verdict: string | null;
   partnerName: string | null;
@@ -208,6 +236,7 @@ export async function listReleased(staff: StaffContext, since: Date): Promise<Re
   const rows = await getDb()
     .select({ ...ORDER_COLUMNS, verdict: reviewGates.verdict, partnerName: signer.name })
     .from(evaluationOrders)
+    .innerJoin(workspaces, eq(workspaces.id, evaluationOrders.workspaceId))
     .leftJoin(reviewGates, and(eq(reviewGates.orderId, evaluationOrders.id), eq(reviewGates.gate, "G5")))
     .leftJoin(signer, eq(signer.id, reviewGates.signedBy))
     .where(and(visibleOrders(staff, RELEASED_STATES), gte(evaluationOrders.releasedAt, since)))
@@ -221,6 +250,7 @@ export async function listReleased(staff: StaffContext, since: Date): Promise<Re
         companyName: order.companyName,
         stage: order.stage,
         rereviewOfOrderId: order.rereviewOfOrderId,
+        customer: order.customer,
         clock: order.clock,
         releasedAt: order.releasedAt,
         verdict,
@@ -257,7 +287,7 @@ export type ThreadMessage = {
   files: ConsoleFile[];
 };
 
-/** The order thread, oldest first: reviewer questions, founder answers and system notes. */
+/** The order thread, oldest first: reviewer questions, the customer's answers and system notes. */
 export async function orderThread(order: Pick<ReviewOrder, "id" | "workspaceId">): Promise<ThreadMessage[]> {
   const rows = await getDb()
     .select({

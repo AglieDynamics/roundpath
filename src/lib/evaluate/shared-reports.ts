@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, gt, inArray, isNull, max, type SQL } from "drizzle-orm";
-import { getDb } from "@/db";
-import { evaluationOrders, raiseInvestors, sharedReports, sharedReportViews } from "@/db/schema";
+import { getDb, type Tx } from "@/db";
+import { evaluationOrders, raiseInvestors, sharedReports, sharedReportViews, workspaces } from "@/db/schema";
 import { recordAudit } from "@/lib/audit";
 import { hmacSha256Hex, randomToken, safeEqual } from "@/lib/crypto";
 import { env } from "@/lib/env";
@@ -9,10 +9,12 @@ import type { OrderRow } from "./orders";
 import { loadReportContent, reportHash } from "./premium-orders";
 
 /**
- * Released Premium reports shared with investors the founder chooses. Each share is its own
- * tracked link (`/r/{slug}`, a 128-bit random slug) carrying the SHA-256 of the report as
- * released, which `/verify/{id}` recomputes to show the copy was signed and not edited.
- * Nothing is published to anyone the founder didn't pick, and revoking a link stops it.
+ * Shared evaluation reports. Two kinds: a released Premium report the founder shares with
+ * investors they choose, and the AI scorecard of an inbound application, which the investor's
+ * pitch form shares with the founder who applied. Each share is its own tracked link
+ * (`/r/{slug}`, a 128-bit random slug) carrying the SHA-256 of the report as released, which
+ * `/verify/{id}` recomputes to show the copy was not edited. Nothing is published to anyone
+ * not picked, and revoking a link stops it.
  */
 
 const SHARE_SLUG = /^[A-Za-z0-9_-]{22}$/;
@@ -24,8 +26,23 @@ export function isShareSlug(value: string): boolean {
   return SHARE_SLUG.test(value);
 }
 
-export function isShareable(order: Pick<OrderRow, "tier" | "state" | "releasedAt">): boolean {
-  return order.tier === "premium" && order.releasedAt !== null && (SHAREABLE_STATES as readonly string[]).includes(order.state);
+/**
+ * What a link shows: "signed", a released Premium report with the reviewers' signatures, or
+ * "ai_scorecard", the AI-only Pro scorecard of an inbound application, which no reviewer
+ * checked. Null for anything that can't be shared.
+ */
+export type SharedReportKind = "signed" | "ai_scorecard";
+
+export function sharedReportKind(order: Pick<OrderRow, "tier" | "source" | "state" | "releasedAt">): SharedReportKind | null {
+  if (order.releasedAt === null || !(SHAREABLE_STATES as readonly string[]).includes(order.state)) return null;
+  if (order.tier === "premium") return "signed";
+  if (order.tier === "pro" && order.source === "inbound_application") return "ai_scorecard";
+  return null;
+}
+
+/** A released Premium report the founder may share with investors. */
+export function isShareable(order: Pick<OrderRow, "tier" | "source" | "state" | "releasedAt">): boolean {
+  return sharedReportKind(order) === "signed";
 }
 
 // ---------- the founder's shares ----------
@@ -187,12 +204,80 @@ export async function revokeShare(workspaceId: string, shareId: string, userId: 
   });
 }
 
+// ---------- a link the system makes for one recipient ----------
+
+export type RecipientShare = { id: string; slug: string; created: boolean };
+
+/**
+ * The live link to an order's report for one recipient outside the raise board, named by
+ * `recipientLabel`: made once, then returned as it is (concurrent calls serialise on the
+ * order). `onCreated` runs inside the transaction that makes the link, so whatever announces
+ * it (an email job) exists exactly when the link does. Made by the system, not a member, and
+ * audited. Null when the order's report can't be shared.
+ */
+export async function shareWithRecipient(
+  order: OrderRow,
+  recipientLabel: string,
+  onCreated: (tx: Tx, share: { id: string; slug: string }) => Promise<void>,
+): Promise<RecipientShare | null> {
+  const kind = sharedReportKind(order);
+  if (!kind) return null;
+  const content = await loadReportContent(order);
+  if (!content) return null;
+  const contentHash = reportHash(content);
+
+  return getDb().transaction(async (tx): Promise<RecipientShare | null> => {
+    const [current] = await tx
+      .select({ tier: evaluationOrders.tier, source: evaluationOrders.source, state: evaluationOrders.state, releasedAt: evaluationOrders.releasedAt })
+      .from(evaluationOrders)
+      .where(and(eq(evaluationOrders.id, order.id), eq(evaluationOrders.workspaceId, order.workspaceId)))
+      .for("update");
+    if (!current || sharedReportKind(current) !== kind) return null;
+    const [live] = await tx
+      .select({ id: sharedReports.id, slug: sharedReports.slug })
+      .from(sharedReports)
+      .where(
+        and(
+          eq(sharedReports.orderId, order.id),
+          eq(sharedReports.workspaceId, order.workspaceId),
+          eq(sharedReports.recipientLabel, recipientLabel),
+          isNull(sharedReports.raiseInvestorId),
+          isNull(sharedReports.revokedAt),
+        ),
+      )
+      .limit(1);
+    if (live) return { ...live, created: false };
+
+    const [share] = await tx
+      .insert(sharedReports)
+      .values({ orderId: order.id, workspaceId: order.workspaceId, recipientLabel, slug: randomToken(16), contentHash, createdBy: null })
+      .returning({ id: sharedReports.id, slug: sharedReports.slug });
+    if (!share) throw new Error(`Shared report insert for order ${order.id} returned no row`);
+    await recordAudit(
+      {
+        workspaceId: order.workspaceId,
+        actorType: "system",
+        action: "shared_report.create",
+        targetType: "shared_report",
+        targetId: share.id,
+        meta: { orderId: order.id, kind, recipientLabel, contentHash },
+      },
+      tx,
+    );
+    await onCreated(tx, share);
+    return { ...share, created: true };
+  });
+}
+
 // ---------- the public side ----------
 
 export type PublicShare = {
   id: string;
   slug: string;
+  kind: SharedReportKind;
   workspaceId: string;
+  /** The workspace that shared it: the founder's company, or the investor an application went to. */
+  workspaceName: string;
   recipientLabel: string;
   contentHash: string;
   revokedAt: Date | null;
@@ -202,17 +287,21 @@ export type PublicShare = {
 
 async function findShare(where: SQL): Promise<PublicShare | null> {
   const [row] = await getDb()
-    .select({ share: sharedReports, order: evaluationOrders })
+    .select({ share: sharedReports, order: evaluationOrders, workspaceName: workspaces.name })
     .from(sharedReports)
     .innerJoin(evaluationOrders, and(eq(evaluationOrders.id, sharedReports.orderId), eq(evaluationOrders.workspaceId, sharedReports.workspaceId)))
+    .innerJoin(workspaces, eq(workspaces.id, sharedReports.workspaceId))
     .where(where)
     .limit(1);
-  if (!row || !isShareable(row.order)) return null;
+  const kind = row ? sharedReportKind(row.order) : null;
+  if (!row || !kind) return null;
   const { share } = row;
   return {
     id: share.id,
     slug: share.slug,
+    kind,
     workspaceId: share.workspaceId,
+    workspaceName: row.workspaceName,
     recipientLabel: share.recipientLabel,
     contentHash: share.contentHash,
     revokedAt: share.revokedAt,

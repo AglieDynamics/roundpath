@@ -2,26 +2,29 @@ import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb, type Tx } from "@/db";
-import { evaluationOrders } from "@/db/schema";
+import { applications, evaluationOrders } from "@/db/schema";
 import { recordAudit } from "@/lib/audit";
-import { stripeTaxActive } from "@/lib/billing/stripe";
+import { getStripe, stripeTaxActive } from "@/lib/billing/stripe";
 import { ensureStripeCustomer } from "@/lib/billing/subscriptions";
 import { env } from "@/lib/env";
+import { moneyExact } from "@/lib/format";
 import { absoluteUrl } from "@/lib/http";
 import { enqueueJob } from "@/lib/jobs/queue";
-import { promisedAtFor } from "@/lib/review/rules";
+import { canWithdraw, promisedAtFor, resumeClock } from "@/lib/review/rules";
 import { COMPANY_STAGE_LABEL } from "@/lib/taxonomy";
 import { enqueueEvaluationDraft } from "./draft-job";
 import type { OrderRow } from "./orders";
-import { promiseText } from "./premium";
+import { isInvestorReview, orderPagePath, promiseText, withdrawalTerms, type WithdrawalTerms } from "./premium";
 import { PREMIUM_PAYMENT_KIND, type CapturedPayment, type PremiumPayment } from "./premium-checkout";
+import { emailOrderTeam, gateRows, isG1Signed } from "./premium-orders";
 
 /**
  * Premium orders are paid by card through Stripe Checkout: mode "payment", VAT by Stripe Tax
- * when it is active. The signed webhook is the only thing that marks an order paid; only then
- * is the AI draft queued. Refunds (withdrawal, late delivery, a duplicate payment, a payment
- * that can't be applied to its order) run as jobs so a Stripe hiccup is retried, and each is
- * issued at most once.
+ * when it is active. Founders pay for their own evaluation; investors pay for a review of an
+ * inbound application's scorecard, from the application page. The signed webhook is the only
+ * thing that marks an order paid; only then is the AI draft queued. Refunds (withdrawal, late
+ * delivery, a duplicate payment, a payment that can't be applied to its order) run as jobs so
+ * a Stripe hiccup is retried, and each is issued at most once.
  */
 
 export const PREMIUM_REFUND_JOB = "premium.refund";
@@ -37,8 +40,16 @@ type CheckoutInput = {
   email: string;
 };
 
-function orderUrl(slug: string, orderId: string, query: string): string {
-  return absoluteUrl(`/w/${slug}/raise/evaluations/${orderId}${query}`, env.APP_URL);
+function orderUrl(slug: string, order: OrderRow, query: string): string {
+  return absoluteUrl(`${orderPagePath(slug, order)}${query}`, env.APP_URL);
+}
+
+/** What the Checkout line item calls the order: the founder's evaluation, or the investor's review of an application. */
+function lineItem(order: OrderRow): { name: string; description: string } {
+  const terms = `Six review gates signed by named reviewers, delivered within ${promiseText(order.stage)}.`;
+  return isInvestorReview(order)
+    ? { name: `Premium review: ${order.companyName}`, description: `Inbound application, ${COMPANY_STAGE_LABEL[order.stage]} round. ${terms}` }
+    : { name: `Premium evaluation: ${order.companyName}`, description: `${COMPANY_STAGE_LABEL[order.stage]} round. ${terms}` };
 }
 
 async function createCheckout(stripe: Stripe, { order, workspace, email }: CheckoutInput): Promise<string> {
@@ -57,10 +68,7 @@ async function createCheckout(stripe: Stripe, { order, workspace, email }: Check
           currency: order.currency.toLowerCase(),
           unit_amount: order.priceCents,
           tax_behavior: "exclusive",
-          product_data: {
-            name: `Premium evaluation: ${order.companyName}`,
-            description: `${COMPANY_STAGE_LABEL[order.stage]} round. Six review gates signed by named reviewers, delivered within ${promiseText(order.stage)}.`,
-          },
+          product_data: lineItem(order),
         },
       },
     ],
@@ -70,8 +78,8 @@ async function createCheckout(stripe: Stripe, { order, workspace, email }: Check
     invoice_creation: { enabled: true, invoice_data: { metadata } },
     metadata,
     payment_intent_data: { metadata },
-    success_url: orderUrl(workspace.slug, order.id, "?payment=success"),
-    cancel_url: orderUrl(workspace.slug, order.id, "?payment=canceled"),
+    success_url: orderUrl(workspace.slug, order, "?payment=success"),
+    cancel_url: orderUrl(workspace.slug, order, "?payment=canceled"),
   });
   if (!session.url) throw new Error(`Stripe returned no URL for checkout session ${session.id}`);
   await getDb()
@@ -115,6 +123,108 @@ export async function closeCheckout(stripe: Stripe, sessionId: string): Promise<
   return true;
 }
 
+// ---------- withdrawal ----------
+
+const WITHDRAWN_REASON = {
+  full: "Withdrawn before G1 was signed; refunded in full.",
+  half: "Withdrawn after G1 was signed; half the price refunded.",
+} as const;
+
+export type WithdrawOutcome = { ok: true; terms: WithdrawalTerms } | { ok: false; reason: string };
+
+/**
+ * Withdraws a Premium order: cancels it while unpaid (closing its Checkout session first, so
+ * it can't be paid afterwards), or stops the review and refunds in full before G1 is signed
+ * and half after. `expectedRefundCents` is the refund the member confirmed; if a gate was
+ * signed since, nothing changes and they confirm the new amount. The delivery clock stops, the
+ * refund job is queued in the same transaction (so Stripe errors retry and the refund can't
+ * be lost), an application stops being flagged for the review it requested, and the
+ * workspace's owners and the member who ordered are emailed. Callers check who may withdraw.
+ */
+export async function withdrawPremiumOrder(
+  order: OrderRow,
+  by: { userId: string; name: string },
+  expectedRefundCents: number,
+): Promise<WithdrawOutcome> {
+  const refused = (reason: string): WithdrawOutcome => ({ ok: false, reason });
+  if (order.tier !== "premium" || !canWithdraw(order.state)) return refused("This review can’t be withdrawn any more.");
+  const stripe = getStripe();
+  if (order.paidAt === null && order.stripeCheckoutSessionId && stripe) {
+    if (!(await closeCheckout(stripe, order.stripeCheckoutSessionId))) {
+      return refused("Your payment just went through. Refresh the page, then withdraw for a full refund.");
+    }
+  }
+  if (order.paidAt !== null && !stripe) return refused("Refunds can’t be issued right now. Try again later or contact support.");
+
+  const outcome = await getDb().transaction(async (tx): Promise<WithdrawOutcome> => {
+    const [current] = await tx
+      .select()
+      .from(evaluationOrders)
+      .where(and(eq(evaluationOrders.id, order.id), eq(evaluationOrders.workspaceId, order.workspaceId)))
+      .for("update");
+    if (!current || !canWithdraw(current.state)) return refused("This review can’t be withdrawn any more.");
+    const g1Signed = isG1Signed(await gateRows(current.id, tx));
+    const terms = withdrawalTerms(current, g1Signed);
+    const refundCents = terms.kind === "refund" ? terms.refundCents : 0;
+    if (refundCents !== expectedRefundCents) {
+      return refused(`The refund changed while you were deciding: it is now ${moneyExact(refundCents / 100, current.currency)}. Check it and confirm again.`);
+    }
+    const now = new Date();
+    await tx
+      .update(evaluationOrders)
+      .set({
+        state: "withdrawn",
+        withdrawnAt: now,
+        refundCents,
+        refundReason: terms.kind === "refund" ? WITHDRAWN_REASON[terms.share] : null,
+        ...resumeClock(current, now),
+      })
+      .where(eq(evaluationOrders.id, current.id));
+    if (current.source === "inbound_application" && current.applicationId) {
+      await tx
+        .update(applications)
+        .set({ reviewRequested: false })
+        .where(
+          and(
+            eq(applications.id, current.applicationId),
+            eq(applications.workspaceId, current.workspaceId),
+            eq(applications.reviewOrderId, current.id),
+          ),
+        );
+    }
+    await recordAudit(
+      {
+        workspaceId: current.workspaceId,
+        actorType: "user",
+        actorId: by.userId,
+        action: "evaluation_order.withdraw",
+        targetType: "evaluation_order",
+        targetId: current.id,
+        meta: { paid: current.paidAt !== null, g1Signed, refundCents, fromState: current.state, source: current.source },
+      },
+      tx,
+    );
+    if (terms.kind === "refund") await enqueueOrderRefund(current.id, tx);
+    return { ok: true, terms };
+  });
+  if (!outcome.ok) return outcome;
+
+  const { terms } = outcome;
+  const what = isInvestorReview(order) ? `Premium review of ${order.companyName}` : `Premium evaluation of ${order.companyName}`;
+  await emailOrderTeam(order, {
+    subject: terms.kind === "refund" ? `${what} withdrawn` : `Premium order for ${order.companyName} cancelled`,
+    lines:
+      terms.kind === "refund"
+        ? [
+            `${by.name} withdrew the ${what}. The review has stopped.`,
+            `We’re refunding ${moneyExact(terms.refundCents / 100, order.currency)}${terms.share === "half" ? ", half the price, as G1 was already signed" : ", the full price"}, plus any VAT on it, to the card that paid. It arrives in 5 to 10 business days.`,
+          ]
+        : [`${by.name} cancelled the Premium order for ${order.companyName} before it was paid. Nothing was charged.`],
+    dedupeKey: `premium.withdrawn:${order.id}`,
+  });
+  return outcome;
+}
+
 // ---------- the webhook's effect ----------
 
 export type PaymentOutcome =
@@ -132,9 +242,10 @@ export type PaymentSource = { eventId: string; eventType: string; paidAt: Date }
 
 /**
  * Records a Premium payment: paid, material complete and the delivery promise counted from
- * the moment the customer paid, in one transaction with its audit; then queues the AI draft.
- * Safe to call again for the same payment (Stripe redelivers): it changes nothing and
- * re-queues the draft only if the order still waits for it. A payment for an order
+ * the moment the customer paid, in one transaction with its audit (and, for a review an
+ * investor requested, the application marked as under review by this order); then queues the
+ * AI draft. Safe to call again for the same payment (Stripe redelivers): it changes nothing
+ * and re-queues the draft only if the order still waits for it. A payment for an order
  * cancelled in the meantime is refunded in full; a second payment for an order already paid
  * is refunded too.
  */
@@ -174,6 +285,12 @@ export async function applyPremiumPayment(payment: PremiumPayment, source: Payme
       )
       .where(eq(evaluationOrders.id, current.id))
       .returning();
+    if (!cancelled && current.source === "inbound_application" && current.applicationId) {
+      await tx
+        .update(applications)
+        .set({ reviewRequested: true, reviewOrderId: current.id })
+        .where(and(eq(applications.id, current.applicationId), eq(applications.workspaceId, current.workspaceId)));
+    }
     await recordAudit(
       {
         workspaceId: current.workspaceId,

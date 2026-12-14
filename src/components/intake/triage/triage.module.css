@@ -357,3 +357,37 @@
   display: grid;
   gap: 10px;
 }
+
+/* ---------- human review ---------- */
+.review {
+  display: grid;
+  gap: 16px;
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+.review > div:first-child h2 {
+  font-size: 22px;
+}
+.aiScorecard {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.aiScorecard > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.aiScorecard > summary:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+.aiScorecard[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.aiScorecard > article {
+  padding: 16px;
+}

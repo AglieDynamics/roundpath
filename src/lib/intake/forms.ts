@@ -1,11 +1,11 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { pitchForms, subscriptions, workspaces } from "@/db/schema";
+import { files, pitchForms, subscriptions, workspaces } from "@/db/schema";
 import { accessFromSubscription } from "@/lib/api/workspace-access";
 import { canUse } from "@/lib/entitlements";
 import type { FormQuestion } from "./fields";
-import { isFormSlug } from "./form-rules";
+import { isFormSlug, logoPath } from "./form-rules";
 
 /** A pitch form that takes applications right now, with what the public page shows. */
 export type PublicForm = {
@@ -15,7 +15,11 @@ export type PublicForm = {
   title: string;
   intro: string | null;
   accentColor: string | null;
+  /** The uploaded logo, when its upload finished: the file and the public URL that serves it. */
+  logo: { fileId: string; url: string } | null;
   questions: FormQuestion[];
+  /** Founders get their deck scorecard by email once it's ready. */
+  sharesScorecard: boolean;
   /** Investor Fund: the form may be embedded on the investor's own site. */
   embedAllowed: boolean;
 };
@@ -28,10 +32,19 @@ export type PublicForm = {
 export async function findPublicForm(slug: string): Promise<PublicForm | null> {
   if (!isFormSlug(slug)) return null;
   const [row] = await getDb()
-    .select({ form: pitchForms, workspace: workspaces, subscription: subscriptions })
+    .select({ form: pitchForms, workspace: workspaces, subscription: subscriptions, logoId: files.id })
     .from(pitchForms)
     .innerJoin(workspaces, eq(workspaces.id, pitchForms.workspaceId))
     .leftJoin(subscriptions, eq(subscriptions.workspaceId, workspaces.id))
+    .leftJoin(
+      files,
+      and(
+        eq(files.id, pitchForms.logoFileId),
+        eq(files.workspaceId, pitchForms.workspaceId),
+        eq(files.purpose, "logo"),
+        eq(files.status, "ready"),
+      ),
+    )
     .where(eq(pitchForms.slug, slug))
     .limit(1);
   if (!row || !row.form.active || row.workspace.kind !== "investor" || row.workspace.sandboxOf) return null;
@@ -44,7 +57,9 @@ export async function findPublicForm(slug: string): Promise<PublicForm | null> {
     title: row.form.title,
     intro: row.form.intro,
     accentColor: row.form.accentColor,
+    logo: row.logoId ? { fileId: row.logoId, url: logoPath(row.form.slug, row.logoId) } : null,
     questions: row.form.questions,
+    sharesScorecard: row.form.shareScorecardWithFounder,
     embedAllowed: canUse(access, "embed_form"),
   };
 }

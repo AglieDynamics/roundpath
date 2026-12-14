@@ -5,10 +5,14 @@ import {
   alertsToSend,
   allGates,
   compareByPromise,
+  consoleStateLabel,
+  customerNoun,
   eligibleAssignees,
   isRecommendation,
   matchesFilter,
   nextGate,
+  orderCustomer,
+  originLabel,
   questionEmail,
   sendBackMessage,
   slaAlertEmail,
@@ -120,11 +124,40 @@ describe("messages", () => {
   });
 
   it("links the founder to the order from the question email", () => {
-    const email = questionEmail({ company: "Acme", gate: "G3", question: "Which churn figure is right?", url: "https://app/x" });
+    const email = questionEmail({
+      company: "Acme",
+      gate: "G3",
+      question: "Which churn figure is right?",
+      url: "https://app/x",
+      customer: { kind: "founder" },
+    });
     expect(email.subject).toBe("A question about your Acme evaluation");
     expect(email.text).toContain("G3 Financial audit");
     expect(email.text).toContain("Which churn figure is right?");
     expect(email.text.endsWith("https://app/x")).toBe(true);
+  });
+
+  it("asks the investor on the application page for a review they requested", () => {
+    const email = questionEmail({
+      company: "Acme",
+      gate: "G2",
+      question: "Is the pilot signed?",
+      url: "https://app/w/northfield/portfolio/applications/1",
+      customer: orderCustomer("inbound_application", "Northfield Capital"),
+    });
+    expect(email.subject).toBe("A question about the review of Acme");
+    expect(email.text).toContain("Premium review you requested");
+    expect(email.text).toContain("Answer it on the application page.");
+  });
+
+  it("names who a review is for", () => {
+    const investor = orderCustomer("inbound_application", "Northfield Capital");
+    expect(originLabel(investor)).toBe("Inbound application for Northfield Capital");
+    expect(originLabel(orderCustomer("founder", "Acme"))).toBeNull();
+    expect(customerNoun(investor)).toBe("investor");
+    expect(consoleStateLabel("questions", investor)).toBe("Waiting on investor");
+    expect(consoleStateLabel("questions", { kind: "founder" })).toBe("Waiting on founder");
+    expect(consoleStateLabel("shared", investor)).toBe("Released, shared");
   });
 
   it("formats alert times in UTC", () => {

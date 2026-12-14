@@ -1,10 +1,11 @@
 /**
- * The reviewer console's view of the Premium review: which orders it shows, an order's six
- * gate rows, queue order and filters, and the words of the messages and emails it sends.
- * Decisions (who may sign, send back, override) stay in `./rules`. Pure: tested without a
- * database.
+ * The reviewer console's view of the Premium review: which orders it shows, who each is for,
+ * an order's six gate rows, queue order and filters, and the words of the messages and emails
+ * it sends. Decisions (who may sign, send back, override) stay in `./rules`. Pure: tested
+ * without a database.
  */
 import { RECOMMENDATIONS, type Grade, type Recommendation } from "@/lib/evaluate/engine";
+import type { OrderSource } from "@/lib/evaluate/tiers";
 import type { GateId } from "@/lib/taxonomy";
 import {
   checkAssignment,
@@ -36,14 +37,38 @@ export type ConsoleState = (typeof CONSOLE_STATES)[number];
 /** The released tab lists reports released in this many days. */
 export const RELEASED_TAB_DAYS = 60;
 
-export const CONSOLE_STATE_LABEL: Record<ConsoleState, string> = {
+/**
+ * Who a review is for: the founder who ordered their own evaluation, or the investor who asked
+ * for a review of an inbound application (named, so reviewers know whose application it is).
+ * Reviewers' questions and notes go to them.
+ */
+export type OrderCustomer = { kind: "founder" } | { kind: "investor"; workspaceName: string };
+
+export function orderCustomer(source: OrderSource, workspaceName: string): OrderCustomer {
+  return source === "inbound_application" ? { kind: "investor", workspaceName } : { kind: "founder" };
+}
+
+/** "founder" or "investor", for the console's sentences about who sees what. */
+export function customerNoun(customer: OrderCustomer): "founder" | "investor" {
+  return customer.kind;
+}
+
+/** The line that marks an investor's inbound application in the queue and on the order; null for a founder's order. */
+export function originLabel(customer: OrderCustomer): string | null {
+  return customer.kind === "investor" ? `Inbound application for ${customer.workspaceName}` : null;
+}
+
+const CONSOLE_STATE_LABEL: Record<Exclude<ConsoleState, "questions">, string> = {
   ai_draft: "AI draft",
   in_review: "In review",
-  questions: "Waiting on founder",
   released: "Released",
   shared: "Released, shared",
   withdrawn: "Withdrawn",
 };
+
+export function consoleStateLabel(state: ConsoleState, customer: OrderCustomer): string {
+  return state === "questions" ? `Waiting on ${customerNoun(customer)}` : CONSOLE_STATE_LABEL[state];
+}
 
 /** A send-back's reason is shown to the founder, so it needs a real sentence. */
 export const SEND_BACK_REASON_MIN_LENGTH = 20;
@@ -138,23 +163,35 @@ export const SLA_LABEL: Record<SlaStatus, string> = {
   paused: "Paused",
 };
 
-// ---------- what the founder and the leads are told ----------
+// ---------- what the customer and the leads are told ----------
 
-/** The thread note the founder sees when a gate goes back for more work. */
+/** The thread note the customer sees when a gate goes back for more work. */
 export function sendBackMessage(from: GateId, to: GateId, reason: string): string {
   const where = from === to ? `${gateLabel(to)} is being redone` : `${gateLabel(from)} went back to ${gateLabel(to)} for more work`;
   return `The review team sent your evaluation back a step: ${where}. Why: ${reason.trim()}`;
 }
 
-export function questionEmail(input: { company: string; gate: GateId; question: string; url: string }): { subject: string; text: string } {
+/** The email to the customer's workspace owners when a reviewer asks a question. */
+export function questionEmail(input: {
+  company: string;
+  gate: GateId;
+  question: string;
+  url: string;
+  customer: OrderCustomer;
+}): { subject: string; text: string } {
+  const investor = input.customer.kind === "investor";
   return {
-    subject: `A question about your ${input.company} evaluation`,
+    subject: investor ? `A question about the review of ${input.company}` : `A question about your ${input.company} evaluation`,
     text: [
-      `The RoundPath reviewer working on ${gateLabel(input.gate)} of your Premium evaluation of ${input.company} has a question:`,
+      investor
+        ? `The RoundPath reviewer working on ${gateLabel(input.gate)} of the Premium review you requested on the ${input.company} application has a question:`
+        : `The RoundPath reviewer working on ${gateLabel(input.gate)} of your Premium evaluation of ${input.company} has a question:`,
       "",
       input.question.trim(),
       "",
-      "Answer it on the order page. The delivery clock is paused until you do:",
+      investor
+        ? "Answer it on the application page. The delivery clock is paused until you do:"
+        : "Answer it on the order page. The delivery clock is paused until you do:",
       input.url,
     ].join("\n"),
   };

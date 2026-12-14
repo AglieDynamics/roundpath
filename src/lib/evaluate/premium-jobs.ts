@@ -6,9 +6,11 @@ import { evaluationOrders } from "@/db/schema";
 import { recordAudit } from "@/lib/audit";
 import { getStripe } from "@/lib/billing/stripe";
 import { moneyExact } from "@/lib/format";
+import { emitApplicationScored } from "@/lib/intake/scoring";
 import type { JobPayload, JobRegistry } from "@/lib/jobs/queue";
 import { lateRefundCents, LATE_REFUND_SHARE } from "@/lib/review/rules";
 import type { OrderRow } from "./orders";
+import { isInvestorReview } from "./premium";
 import { emailOrderTeam } from "./premium-orders";
 import { PREMIUM_DUPLICATE_REFUND_JOB, PREMIUM_REFUND_JOB, PREMIUM_UNAPPLIED_REFUND_JOB, refundPayment } from "./premium-payment";
 
@@ -31,7 +33,7 @@ function requireStripe(subject: string) {
 const money = (cents: number, currency: string) => moneyExact(cents / 100, currency);
 
 /** The "report released" email, stating the late refund when there is one. */
-function releasedEmail(order: Pick<OrderRow, "id" | "companyName" | "currency">, refundCents: number) {
+function releasedEmail(order: Pick<OrderRow, "id" | "companyName" | "currency" | "source" | "applicationId">, refundCents: number) {
   const refundLine =
     refundCents > 0
       ? [
@@ -39,6 +41,19 @@ function releasedEmail(order: Pick<OrderRow, "id" | "companyName" | "currency">,
           `It was released after the date we promised, so we’re refunding ${Math.round(LATE_REFUND_SHARE * 100)}% of the price (${money(refundCents, order.currency)} plus any VAT on it) to the card that paid. It arrives in 5 to 10 business days.`,
         ]
       : [];
+  if (isInvestorReview(order)) {
+    return {
+      subject: `The Premium review of ${order.companyName} is released`,
+      lines: [
+        "RoundPath reviewers checked the scorecard of this inbound application and signed it through all six review gates.",
+        "Open the application to read the signed scorecard, the reviewers’ signatures and the partner’s recommendation. It stays with your team.",
+        ...refundLine,
+        "",
+        "Open the application:",
+      ],
+      dedupeKey: `premium.released:${order.id}`,
+    };
+  }
   return {
     subject: `Your Premium evaluation of ${order.companyName} is released`,
     lines: [
@@ -52,13 +67,20 @@ function releasedEmail(order: Pick<OrderRow, "id" | "companyName" | "currency">,
   };
 }
 
+/** A review an investor requested is announced like the scorecard: application.scored, with the review in it. */
+async function announceRelease(order: OrderRow): Promise<void> {
+  if (isInvestorReview(order) && order.applicationId) await emitApplicationScored(order.workspaceId, order.applicationId);
+}
+
 /**
  * After release: works out the late refund (a quarter of the price when the report came
  * after its promise), queues the email to the workspace owners and the member who ordered
  * saying the signed report is ready (with that refund, if any), then issues the refund. A
  * late refund is recorded on the order in the same transaction that queues the email, so a
  * retry after a Stripe failure retries only the refund (found again in Stripe if it went
- * through) and never emails twice.
+ * through) and never emails twice. A review an investor requested on an application also
+ * sends the application.scored webhook with the signed review: before the email, or after a
+ * late refund went through.
  */
 async function onReleased(payload: JobPayload): Promise<void> {
   const { orderId } = orderPayload.parse(payload);
@@ -80,6 +102,8 @@ async function onReleased(payload: JobPayload): Promise<void> {
     : 0;
   const email = releasedEmail(order, late);
   if (!paymentIntentId || late === 0) {
+    // Announced before the email: a retry may repeat a webhook, which receivers expect, but not an email.
+    await announceRelease(order);
     await emailOrderTeam(order, email);
     return;
   }
@@ -113,6 +137,7 @@ async function onReleased(payload: JobPayload): Promise<void> {
     kind: "late_delivery",
     share: late / order.priceCents,
   });
+  await announceRelease(order);
 }
 
 /** The refund a withdrawn order records: in full before G1 is signed, half after, or in full when paid after cancelling. */

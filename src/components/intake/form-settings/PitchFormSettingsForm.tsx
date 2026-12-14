@@ -26,6 +26,7 @@ export type PitchFormInitial = {
   intro: string;
   accentColor: string;
   questions: FormQuestion[];
+  shareScorecardWithFounder: boolean;
   active: boolean;
 };
 
@@ -59,6 +60,7 @@ export function PitchFormSettingsForm({
   const [intro, setIntro] = useState(initial.intro);
   const [accent, setAccent] = useState(initial.accentColor);
   const [questions, setQuestions] = useState<FormQuestion[]>(initial.questions);
+  const [shareScorecard, setShareScorecard] = useState(initial.shareScorecardWithFounder);
   const [active, setActive] = useState(initial.active);
   const [result, setResult] = useState<Result | null>(null);
   const [pending, start] = useTransition();
@@ -83,6 +85,7 @@ export function PitchFormSettingsForm({
             intro,
             accentColor: accent,
             questions,
+            shareScorecardWithFounder: shareScorecard,
             active,
           });
           setResult(saved.ok ? { ok: true } : { ok: false, error: saved.error, fieldErrors: saved.fieldErrors ?? {} });
@@ -224,6 +227,23 @@ export function PitchFormSettingsForm({
           >
             Add a question
           </Button>
+        </div>
+      </fieldset>
+
+      <fieldset className={s.block} disabled={disabled}>
+        <legend>Founders</legend>
+        <div className={s.toggle}>
+          <Checkbox
+            label="Share the deck scorecard with the founder"
+            checked={shareScorecard}
+            aria-describedby="share-scorecard-help"
+            onChange={(e) => setShareScorecard(e.currentTarget.checked)}
+          />
+          <p id="share-scorecard-help">
+            When an application’s scorecard is ready, the founder gets an email with a private link to it. They see the scorecard
+            alone, labelled as not reviewed by a person: never your fit score, notes or decisions. Applies to applications through
+            this form, and the form tells founders before they apply.
+          </p>
         </div>
       </fieldset>
 

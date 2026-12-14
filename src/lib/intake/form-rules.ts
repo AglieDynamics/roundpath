@@ -1,6 +1,7 @@
 /**
  * Rules for the investor's pitch form settings: the public slug, the accent colour (with a
- * readable text colour picked for it), and optional questions. Pure: client, server and tests.
+ * readable text colour picked for it), optional questions, whether founders get their deck
+ * scorecard, and where the logo is served. Pure: client, server and tests.
  */
 import { z } from "zod";
 
@@ -18,6 +19,14 @@ const QUESTION_ID = /^[a-z0-9]{4,32}$/;
 
 export function isFormSlug(value: string): boolean {
   return value.length >= FORM_SLUG_MIN && value.length <= FORM_SLUG_MAX && SLUG.test(value) && !value.includes("--");
+}
+
+/**
+ * The public URL of a form's logo. The file id is part of the path, so the response can be
+ * cached for good: a new logo is a new file with a new URL.
+ */
+export function logoPath(formSlug: string, fileId: string): string {
+  return `/api/intake/${formSlug}/logo/${fileId}`;
 }
 
 /** A fresh id for a new question; ids stay fixed so stored answers keep their question. */
@@ -80,6 +89,7 @@ export const pitchFormSettingsSchema = z.object({
     .array(questionSchema)
     .max(MAX_QUESTIONS, `Add up to ${MAX_QUESTIONS} questions`)
     .refine((qs) => new Set(qs.map((q) => q.id)).size === qs.length, "Each question needs its own id"),
+  shareScorecardWithFounder: z.boolean(),
   active: z.boolean(),
 });
 

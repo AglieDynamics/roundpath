@@ -9,14 +9,17 @@ import { emitWebhookEvent } from "@/lib/webhooks/emit";
 import { applicationAsResource, findApplication } from "./applications";
 import { getCountryData } from "./countries";
 import { scoreApplicationFit, type FitEvidence } from "./fit-score";
+import { shareScorecardWithFounder } from "./founder-scorecard";
 import { loadPitchForm } from "./forms";
+import { applicationReviewResource } from "./review-request";
 import { loadThesisForIntake } from "./thesis";
 
 /**
  * Scoring for pitch applications. The "intake.score" job computes the fit score against the
  * thesis, then orders an Evaluate Pro scorecard of the deck from the Evaluate pipeline (an
  * evaluation order plus an "evaluation.draft" job). When the draft finishes, the Evaluate
- * draft job calls afterEvaluationDraft, which marks the application scored or failed.
+ * draft job calls afterEvaluationDraft, which marks the application scored or failed and,
+ * when the form says so, shares the scorecard with the founder.
  */
 
 export const SCORE_JOB = "intake.score";
@@ -25,9 +28,16 @@ export async function enqueueScoring(applicationId: string): Promise<void> {
   await enqueueJob(SCORE_JOB, { applicationId }, { dedupeKey: `${SCORE_JOB}:${applicationId}` });
 }
 
-async function emitScored(workspaceId: string, applicationId: string): Promise<void> {
+/**
+ * The application.scored webhook: sent when the scorecard is ready (or failed) and again when
+ * a human review the investor requested is released. `review` is that review's state, null
+ * when none was paid for.
+ */
+export async function emitApplicationScored(workspaceId: string, applicationId: string): Promise<void> {
   const row = await findApplication(workspaceId, applicationId);
-  if (row) await emitWebhookEvent(workspaceId, "application.scored", { application: await applicationAsResource(row) });
+  if (!row) return;
+  const [application, review] = await Promise.all([applicationAsResource(row), applicationReviewResource(row)]);
+  await emitWebhookEvent(workspaceId, "application.scored", { application, review });
 }
 
 /** What the submission checks verified, as evidence for the fit score (Matching Engine layer 3). */
@@ -74,7 +84,7 @@ export async function scoreApplication(applicationId: string): Promise<void> {
       .update(applications)
       .set({ ...fit, scoringStatus: "scored", scoringError: null, scoredAt: new Date() })
       .where(eq(applications.id, app.id));
-    await emitScored(app.workspaceId, app.id);
+    await emitApplicationScored(app.workspaceId, app.id);
     return;
   }
 
@@ -117,23 +127,15 @@ export async function scoreApplication(applicationId: string): Promise<void> {
 }
 
 /**
- * Called by the Evaluate pipeline after each evaluation draft. For an order that belongs to an
- * application (and is still that application's current order), marks the application scored,
- * or failed with the order's reason, and sends the application.scored webhook.
+ * Called by the Evaluate pipeline after each evaluation draft. For an order that is an
+ * application's scorecard (its current one, not a human review the investor requested),
+ * marks the application scored, or failed with the order's reason, sends the
+ * application.scored webhook and, once scored, shares the scorecard with the founder when the
+ * pitch form says so. Safe to call again: the founder gets one link and one email.
  */
 export async function afterEvaluationDraft(orderId: string): Promise<void> {
   const db = getDb();
-  const [order] = await db
-    .select({
-      id: evaluationOrders.id,
-      workspaceId: evaluationOrders.workspaceId,
-      applicationId: evaluationOrders.applicationId,
-      state: evaluationOrders.state,
-      failureReason: evaluationOrders.failureReason,
-    })
-    .from(evaluationOrders)
-    .where(eq(evaluationOrders.id, orderId))
-    .limit(1);
+  const [order] = await db.select().from(evaluationOrders).where(eq(evaluationOrders.id, orderId)).limit(1);
   if (!order?.applicationId || order.state === "ordered") return;
 
   const failed = order.state === "failed" || order.state === "withdrawn";
@@ -151,8 +153,10 @@ export async function afterEvaluationDraft(orderId: string): Promise<void> {
         eq(applications.evaluationOrderId, order.id),
       ),
     )
-    .returning({ id: applications.id });
-  if (updated) await emitScored(order.workspaceId, updated.id);
+    .returning();
+  if (!updated) return;
+  await emitApplicationScored(order.workspaceId, updated.id);
+  if (!failed) await shareScorecardWithFounder(updated, order);
 }
 
 export type RescoreResult = "queued" | "busy" | "missing";

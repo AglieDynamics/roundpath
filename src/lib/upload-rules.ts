@@ -41,18 +41,29 @@ export const UPLOAD_RULES = {
     maxBytes: 200 * 1024 ** 2,
     label: "PDF, XLSX, DOCX or CSV, up to 200 MB",
   },
+  /** An investor's pitch-form logo, served publicly: raster images only, never SVG (it can carry script). */
+  logo: { types: ["image/png", "image/jpeg", "image/webp"], maxBytes: 1024 ** 2, label: "PNG, JPEG or WebP up to 1 MB" },
 } as const;
 
 export type UploadPurpose = keyof typeof UPLOAD_RULES;
 
+/** How many leading bytes `matchesSignature` needs to recognise every type it knows (WebP's form type sits at bytes 8 to 11). */
+export const SIGNATURE_BYTES = 12;
+
+function ascii(head: Uint8Array, from: number, to: number): string {
+  return String.fromCharCode(...head.subarray(from, to));
+}
+
 const SIGNATURES: Record<string, (head: Uint8Array) => boolean> = {
-  "application/pdf": (h) => String.fromCharCode(...h.subarray(0, 5)) === "%PDF-",
+  "application/pdf": (h) => ascii(h, 0, 5) === "%PDF-",
   // Office Open XML files are ZIP containers.
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": isZip,
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": isZip,
   "application/vnd.openxmlformats-officedocument.presentationml.presentation": isZip,
   "image/png": (h) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => h[i] === b),
   "image/jpeg": (h) => h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff,
+  // A RIFF container whose form type is WEBP.
+  "image/webp": (h) => ascii(h, 0, 4) === "RIFF" && ascii(h, 8, 12) === "WEBP",
 };
 
 function isZip(h: Uint8Array): boolean {
@@ -91,6 +102,7 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
+  webp: "image/webp",
 };
 
 /** A file's MIME type, falling back to its extension when the browser reports none. */

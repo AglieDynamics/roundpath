@@ -1,26 +1,24 @@
 import type { ThreadMessage } from "@/lib/evaluate/premium-orders";
 import { dateTime } from "@/lib/format";
-import { AnswerForm } from "./AnswerForm";
+import { AnswerForm, type AnswerTarget } from "./AnswerForm";
 import s from "./evaluate.module.css";
 
 /**
- * The order thread: reviewer questions (with the gate and role asking), the founder's answers
+ * The order thread: reviewer questions (with the gate and role asking), the customer's answers
  * with their evidence files, and review notes such as a gate sent back. The answer form shows
- * while a question waits on the founder.
+ * while a question waits on them; it answers the founder's order, or through the bound
+ * actions given (e.g. on the application page of a review an investor requested).
  */
 export function OrderThread({
-  slug,
-  orderId,
   messages,
   openQuestions,
   canAnswer,
+  ...target
 }: {
-  slug: string;
-  orderId: string;
   messages: ThreadMessage[];
   openQuestions: number;
   canAnswer: boolean;
-}) {
+} & AnswerTarget) {
   return (
     <section className={s.section} aria-labelledby="thread-title">
       <div className={s.sectionHead}>
@@ -67,7 +65,7 @@ export function OrderThread({
           ))}
         </ol>
       )}
-      {canAnswer && openQuestions > 0 ? <AnswerForm slug={slug} orderId={orderId} /> : null}
+      {canAnswer && openQuestions > 0 ? <AnswerForm {...target} /> : null}
     </section>
   );
 }

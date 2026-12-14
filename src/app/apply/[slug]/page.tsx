@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ApplyForm } from "@/components/intake/apply/ApplyForm";
@@ -38,14 +39,24 @@ async function Apply({ params, searchParams }: Pick<PageProps<"/apply/[slug]">, 
   }
 
   return (
-    <ApplyFrame investorName={form.investorName} accent={form.accentColor} embedded={embedded}>
+    <ApplyFrame investorName={form.investorName} accent={form.accentColor} embedded={embedded} sharesScorecard={form.sharesScorecard}>
       <div className={s.sheet}>
         <header className={s.head}>
+          {form.logo ? (
+            // Served by our own route with a year-long cache; the investor's image has no fixed size, so it isn't resized.
+            <Image className={s.logo} src={form.logo.url} alt={form.investorName} width={200} height={56} unoptimized loading="eager" />
+          ) : null}
           <p className={s.investor}>{form.investorName}</p>
           <h1>{form.title}</h1>
           {form.intro ? <p className={s.intro}>{form.intro}</p> : null}
         </header>
-        <ApplyForm slug={form.slug} investorName={form.investorName} questions={form.questions} countries={countries} />
+        <ApplyForm
+          slug={form.slug}
+          investorName={form.investorName}
+          questions={form.questions}
+          countries={countries}
+          sharesScorecard={form.sharesScorecard}
+        />
       </div>
     </ApplyFrame>
   );

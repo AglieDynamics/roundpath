@@ -113,6 +113,57 @@
   gap: 10px;
 }
 
+/* ---------- logo ---------- */
+.logoBlock {
+  display: grid;
+  gap: 14px;
+}
+.logoRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+}
+/* Logos are drawn for light grounds, so the preview tile stays white in both themes, as on the form. */
+.logoFrame {
+  display: grid;
+  place-items: center;
+  width: 220px;
+  max-width: 100%;
+  height: 80px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+.logoFrame[data-empty] {
+  border-style: dashed;
+  background: var(--zone);
+}
+.logoImage {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+.logoText {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 240px;
+}
+.logoUpload {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ---------- links ---------- */
 .links {
   display: grid;

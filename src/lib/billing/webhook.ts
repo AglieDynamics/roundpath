@@ -47,7 +47,9 @@ type PaymentCheckoutEvent = Stripe.CheckoutSessionCompletedEvent | Stripe.Checko
 
 /**
  * A one-off Checkout payment: completed, or settled later for a delayed payment method.
- * Only Premium evaluation orders are sold this way. The session is re-read from Stripe,
+ * Only Premium orders are sold this way: founders' evaluations, and the reviews investors
+ * request on inbound applications (paying for one marks its application under review). The
+ * session is re-read from Stripe,
  * like subscriptions, so a replay sees its current state; an unpaid session waits. Money
  * captured that can't be applied to its order is audited and refunded, never just logged.
  */
@@ -77,7 +79,7 @@ export async function handleStripeEvent(stripe: Stripe, event: Stripe.Event): Pr
     return handlePaymentCheckout(stripe, event);
   }
   if (event.type === "checkout.session.async_payment_failed" && event.data.object.mode === "payment") {
-    // The order stays unpaid, so the founder can pay again from its page.
+    // The order stays unpaid, so the customer can pay again from its page.
     if (!isPremiumCheckout(event.data.object)) return "ignored";
     return recordPremiumPaymentFailure(capturedPayment(event.data.object), { eventId: event.id, eventType: event.type });
   }

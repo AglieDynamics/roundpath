@@ -3,7 +3,7 @@ import { Pill } from "@/components/ui/Layout";
 import ui from "@/components/ui/ui.module.css";
 import { RECOMMENDATION_LABEL } from "@/lib/evaluate/engine";
 import { DASH, date, dateTime } from "@/lib/format";
-import { isRecommendation } from "@/lib/review/console";
+import { isRecommendation, originLabel } from "@/lib/review/console";
 import type { ReleasedOrder } from "@/lib/review/orders";
 import { effectivePromise } from "@/lib/review/rules";
 import { COMPANY_STAGE_LABEL } from "@/lib/taxonomy";
@@ -34,6 +34,7 @@ export function ReleasedTable({ orders }: { orders: readonly ReleasedOrder[] }) 
                   <span className={r.company}>
                     <Link href={`/review/orders/${order.id}`}>{order.companyName}</Link>
                     <span className={r.sub}>{COMPANY_STAGE_LABEL[order.stage]}</span>
+                    {originLabel(order.customer) ? <span className={r.sub}>{originLabel(order.customer)}</span> : null}
                     {order.rereviewOfOrderId ? <Pill tone="accent">Re-review</Pill> : null}
                   </span>
                 </td>

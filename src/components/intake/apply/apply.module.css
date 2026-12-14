@@ -72,6 +72,23 @@
   display: grid;
   gap: 10px;
 }
+/*
+ * The investor's logo: any aspect ratio, held to one height and never wider than the sheet.
+ * Logos are drawn for light grounds, so in dark mode it sits on a white tile; the padding is
+ * pulled back so the image lines up with the text below in both themes.
+ */
+.logo {
+  display: block;
+  width: auto;
+  height: 64px;
+  max-width: min(260px, 100%);
+  padding: 8px 10px;
+  margin-inline-start: -10px;
+  border-radius: var(--radius-sm);
+  background: light-dark(transparent, #ffffff);
+  object-fit: contain;
+  object-position: left center;
+}
 .investor {
   font-size: 13.5px;
   font-weight: 600;

@@ -7,8 +7,18 @@ import type { GateId } from "@/lib/taxonomy";
 import { SaveState } from "./SaveState";
 import { useAutosave } from "./use-autosave";
 
-/** Working notes on the open gate, saved as the reviewer types. Kept with the order. */
-export function NotesEditor({ orderId, gate, initial }: { orderId: string; gate: GateId; initial: string }) {
+/** Working notes on the open gate, saved as the reviewer types. Kept with the order; the customer never sees them. */
+export function NotesEditor({
+  orderId,
+  gate,
+  initial,
+  customer,
+}: {
+  orderId: string;
+  gate: GateId;
+  initial: string;
+  customer: "founder" | "investor";
+}) {
   const [notes, setNotes] = useState(initial);
   const save = useCallback((value: string) => saveNotesAction(orderId, { gate, notes: value }), [orderId, gate]);
   const { status, schedule, flush } = useAutosave(save);
@@ -20,7 +30,7 @@ export function NotesEditor({ orderId, gate, initial }: { orderId: string; gate:
         value={notes}
         rows={5}
         maxLength={10_000}
-        hint="For the review team. The founder doesn’t see these."
+        hint={`For the review team. The ${customer} doesn’t see these.`}
         onChange={(e) => {
           setNotes(e.currentTarget.value);
           schedule(e.currentTarget.value);
