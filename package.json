@@ -10,10 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --env-file=.env.local scripts/migrate.mts",
-    "db:seed:investors": "tsx --env-file=.env.local scripts/seed-investors.mts",
+    "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.mts",
+    "db:seed:investors": "tsx --env-file-if-exists=.env.local scripts/seed-investors.mts",
     "dev:storage": "tsx --env-file=.env.local scripts/dev-storage.mts",
-    "review:add": "tsx --env-file=.env.local scripts/add-reviewer.mts"
+    "review:add": "tsx --env-file-if-exists=.env.local scripts/add-reviewer.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.19.0",

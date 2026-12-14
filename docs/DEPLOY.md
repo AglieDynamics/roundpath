@@ -80,8 +80,8 @@ that need them stay off until they are set.
    - the **pooled** one (host contains `-pooler`) into Vercel as `DATABASE_URL`;
    - the **direct** one, `DATABASE_URL_UNPOOLED`, which you only use from your own machine for
      the commands below (migrations need a direct connection). The app doesn't read it.
-3. Apply the migrations from your local checkout. The scripts load `.env.local`, and a variable
-   you set on the command line wins over it:
+3. Apply the migrations from your local checkout. The scripts load `.env.local` when it exists,
+   and a variable you set on the command line wins over it:
 
        DATABASE_URL="$DATABASE_URL_UNPOOLED" pnpm db:migrate
 
@@ -271,4 +271,57 @@ without commits.
 
 ## Google, Microsoft and HubSpot
 
-The setup steps for these integrations are added here when they land.
+Each integration stays hidden until its two variables are set in Vercel (and in `.env.local`
+for local work). `APP_URL` below is your production address, e.g. `https://roundpath.tech`;
+register the `http://localhost:3000` versions too if you want to test locally.
+
+### Google: "Continue with Google" and Gmail outreach sync
+
+1. In Google Cloud, create a project, enable the **Gmail API**, and create an **OAuth client
+   ID** of type *Web application* with the authorised JavaScript origin `APP_URL`.
+2. Authorised redirect URIs:
+   - `APP_URL/api/auth/callback/google` (sign-in)
+   - `APP_URL/api/integrations/google/callback` (Gmail connection)
+3. OAuth consent screen: app name, support email, the privacy policy `APP_URL/privacy` and terms
+   `APP_URL/terms`, and the scopes `openid`, `email`, `profile` and
+   `https://www.googleapis.com/auth/gmail.metadata` (headers only; RoundPath never reads bodies).
+4. `gmail.metadata` is a restricted scope. Until Google verifies the app (including the yearly
+   CASA security assessment), only test users you list on the consent screen (up to 100) can
+   connect Gmail, and they see an "unverified app" screen. Sign-in with Google doesn't need
+   that verification. Start the verification early: it takes weeks.
+5. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+### Microsoft: "Continue with Microsoft" and Outlook outreach sync
+
+1. In Microsoft Entra, create an **App registration** for *accounts in any organizational
+   directory and personal Microsoft accounts* (keep `MICROSOFT_TENANT_ID=common`), platform
+   *Web*.
+2. Redirect URIs:
+   - `APP_URL/api/auth/callback/microsoft` (sign-in)
+   - `APP_URL/api/integrations/microsoft/callback` (Outlook connection)
+3. API permissions (Microsoft Graph, delegated): `openid`, `email`, `profile`, `offline_access`,
+   `User.Read`, `Mail.ReadBasic`.
+4. Token configuration: add the ID token optional claims `email`, `verified_primary_email` and
+   `verified_secondary_email`. Without them Microsoft sign-in can't create or link accounts.
+5. Complete **publisher verification**, so people outside your own tenant can consent.
+6. Create a client secret, note its expiry date in your calendar (it stops working then), and
+   set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`.
+
+People who turned on two-factor are asked to use email and password: the two-factor check
+doesn't run on Google or Microsoft sign-in. Disconnecting Outlook deletes RoundPath's tokens;
+Microsoft has no API for an app to remove its own consent, so the page tells the person to
+remove RoundPath in their Microsoft account. Gmail access is revoked at Google.
+
+### HubSpot: deal sync for Investor Fund workspaces
+
+1. In a HubSpot developer account, create a **public app**.
+2. Redirect URL: `APP_URL/api/integrations/hubspot/callback`.
+3. Required scopes: `crm.objects.deals.read`, `crm.objects.deals.write`,
+   `crm.objects.companies.read`, `crm.objects.companies.write`, `crm.objects.contacts.write`,
+   `oauth`.
+4. Set `HUBSPOT_CLIENT_ID` and `HUBSPOT_CLIENT_SECRET`.
+
+Owners connect under Settings → HubSpot, pick the deal pipeline and map each RoundPath stage.
+Sync is one way, RoundPath to HubSpot. Disconnecting keeps the HubSpot data but forgets the
+links, so connecting again later creates new HubSpot deals; the app stays installed in the
+portal until someone uninstalls it there.
