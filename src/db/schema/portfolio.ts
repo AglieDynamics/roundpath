@@ -514,6 +514,8 @@ export const applications = pgTable(
     scoredAt: timestamp("scored_at", { withTimezone: true }),
     evaluationOrderId: uuid("evaluation_order_id"),
     reviewRequested: boolean("review_requested").notNull().default(false),
+    /** The Premium review order when the investor asked RoundPath reviewers to sign the scorecard. */
+    reviewOrderId: uuid("review_order_id"),
     passReason: text("pass_reason"),
     dealId: uuid("deal_id"),
     /** Founder's RoundPath workspace when they applied while signed in. */

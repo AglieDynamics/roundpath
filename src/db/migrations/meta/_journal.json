@@ -71,6 +71,13 @@
       "when": 1797236869437,
       "tag": "0009_quality_samples_second_grade",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797248657391,
+      "tag": "0010_integrations_and_application_review",
+      "breakpoints": true
     }
   ]
 }

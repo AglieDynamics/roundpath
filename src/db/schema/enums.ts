@@ -171,3 +171,5 @@ export const actorType = pgEnum("actor_type", ["user", "staff", "api_key", "ai",
 export const jobStatus = pgEnum("job_status", ["queued", "running", "done", "failed"]);
 export const apiKeyEnv = pgEnum("api_key_env", ["live", "test"]);
 export const deliveryStatus = pgEnum("delivery_status", ["pending", "succeeded", "failed"]);
+export const integrationProvider = pgEnum("integration_provider", ["google", "microsoft", "hubspot"]);
+export const integrationStatus = pgEnum("integration_status", ["active", "needs_reconnect", "disconnected"]);

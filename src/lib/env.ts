@@ -46,6 +46,20 @@ const schema = z.object({
   /** Optional locally: the Anthropic SDK also reads an `ant auth login` profile. */
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
+
+  /**
+   * Google: "Sign in with Google" and Gmail outreach sync. Microsoft: "Sign in with
+   * Microsoft" and Outlook outreach sync (tenant "common" accepts work and personal
+   * accounts). HubSpot: deal sync for investor workspaces. Each feature appears only once
+   * its pair is set.
+   */
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+  MICROSOFT_CLIENT_ID: optional,
+  MICROSOFT_CLIENT_SECRET: optional,
+  MICROSOFT_TENANT_ID: z.string().default("common"),
+  HUBSPOT_CLIENT_ID: optional,
+  HUBSPOT_CLIENT_SECRET: optional,
 });
 
 export type Env = z.infer<typeof schema>;

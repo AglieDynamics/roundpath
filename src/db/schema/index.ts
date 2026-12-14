@@ -6,3 +6,4 @@ export * from "./raise";
 export * from "./evaluation";
 export * from "./portfolio";
 export * from "./api";
+export * from "./integrations";
