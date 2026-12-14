@@ -9,6 +9,8 @@ import { Alert } from "@/components/ui/States";
 import { authClient } from "@/lib/auth-client";
 import s from "./auth.module.css";
 import { safeNext } from "./safe-next";
+import { SocialSignIn } from "./SocialSignIn";
+import { socialSignInError, type SocialProvider } from "./social-sign-in";
 
 type AuthError = { code?: string; message?: string } | null | undefined;
 
@@ -41,9 +43,9 @@ function Shell({ title, lead, children, foot }: { title: string; lead?: ReactNod
   );
 }
 
-function useSubmit() {
+function useSubmit(initialError: string | null = null) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const run = (fn: (form: FormData) => Promise<void>) => async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -62,10 +64,13 @@ function useSubmit() {
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
-export function SignInForm() {
+/** `providers`: the social sign-in providers configured on the server. */
+export function SignInForm({ providers }: { providers: readonly SocialProvider[] }) {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
-  const { pending, error, setError, run } = useSubmit();
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
+  // A social sign-in that failed comes back here with `?error=<code>`.
+  const { pending, error, setError, run } = useSubmit(socialSignInError(params.get("error")));
   return (
     <Shell
       title="Sign in"
@@ -79,6 +84,7 @@ export function SignInForm() {
       }
     >
       {error ? <Alert tone="error">{error}</Alert> : null}
+      <SocialSignIn providers={providers} next={next} returnTo="/sign-in" onError={setError} />
       <form
         className={s.form}
         onSubmit={run(async (form) => {
@@ -112,9 +118,11 @@ export function SignInForm() {
   );
 }
 
-export function SignUpForm() {
-  const next = safeNext(useSearchParams().get("next"));
-  const { pending, error, setError, run } = useSubmit();
+/** `providers`: the social sign-in providers configured on the server. */
+export function SignUpForm({ providers }: { providers: readonly SocialProvider[] }) {
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const { pending, error, setError, run } = useSubmit(socialSignInError(params.get("error")));
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   if (sentTo) {
@@ -139,6 +147,7 @@ export function SignUpForm() {
       }
     >
       {error ? <Alert tone="error">{error}</Alert> : null}
+      <SocialSignIn providers={providers} next={next} returnTo="/sign-up" onError={setError} />
       <form
         className={s.form}
         onSubmit={run(async (form) => {
@@ -168,6 +177,17 @@ export function SignUpForm() {
           {pending ? "Creating account…" : "Create account"}
         </Button>
       </form>
+      <p className={s.legal}>
+        By creating an account you agree to the{" "}
+        <Link className={s.link} href="/terms">
+          Terms
+        </Link>{" "}
+        and the{" "}
+        <Link className={s.link} href="/privacy">
+          Privacy policy
+        </Link>
+        .
+      </p>
     </Shell>
   );
 }

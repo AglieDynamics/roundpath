@@ -85,3 +85,62 @@
 .linkButton:hover {
   text-decoration: underline;
 }
+
+/* ---------- social sign-in ---------- */
+.social {
+  display: grid;
+  gap: 10px;
+}
+.socialButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  font: 600 15px var(--font-text);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.socialButton:hover:not(:disabled) {
+  border-color: var(--acc);
+}
+.socialButton:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.socialButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.socialButton svg {
+  flex: none;
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--mute);
+  font-size: 13.5px;
+}
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.legal {
+  color: var(--mute);
+  font-size: 13.5px;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .socialButton {
+    transition: none;
+  }
+}

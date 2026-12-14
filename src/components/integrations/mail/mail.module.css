@@ -1,0 +1,131 @@
+/* Settings, Connections: the person's mailbox and what sync reads. Tokens from globals.css. */
+
+.section {
+  display: grid;
+  gap: 12px;
+}
+.sectionHead {
+  display: grid;
+  gap: 4px;
+}
+.sectionHead h2 {
+  font-size: 17px;
+}
+.sectionHead p {
+  color: var(--mute);
+  font-size: 14.5px;
+  max-width: 72ch;
+}
+
+/* ---------- the connected mailbox ---------- */
+.mailbox {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--zone);
+}
+.who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.who b {
+  font-size: 16px;
+}
+.address {
+  color: var(--mute);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.facts div {
+  display: grid;
+  gap: 2px;
+}
+.facts dt {
+  color: var(--mute);
+  font-size: 13px;
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.actions form {
+  display: contents;
+}
+.actionNote {
+  flex-basis: 100%;
+  color: var(--mute);
+  font-size: 13.5px;
+}
+
+/* ---------- connect choices ---------- */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.connect {
+  min-width: 200px;
+}
+
+/* ---------- what sync reads ---------- */
+.reads {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 18px 18px 18px 38px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--zone);
+  color: var(--ink);
+  font-size: 14.5px;
+}
+.reads li::marker {
+  color: var(--acc);
+}
+
+@media (max-width: 480px) {
+  .identity {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .identity > :last-child {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .connect {
+    flex: 1 1 100%;
+  }
+}
