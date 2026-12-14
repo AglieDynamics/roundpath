@@ -2,25 +2,23 @@
  * Outcome identity and the rows the recorder writes. Pure (Node's crypto only), so the hashing
  * is unit-tested; used on the server.
  *
- * The dedupe hash is "<contributor>.<event>":
- * - event: SHA-256 of the source record and the kind, so one record earns each kind once;
- * - contributor: the first 16 hex characters of SHA-256 of the investor and the workspace
- *   that holds the record. It lets the rollup count how many workspaces stand behind an
- *   investor's outcomes (the evidence threshold) without storing the workspace. Salting it
- *   with the investor means the same workspace looks different on every investor, so outcome
- *   rows cannot be grouped into one workspace's history.
+ * Both values are keyed with the outcome key (keys.ts), so neither can be recomputed from known
+ * ids without the app's secret:
+ * - dedupe hash: "<key id>:<HMAC of the investor, the source record and the kind>", so one
+ *   record earns each kind once. It says nothing about who recorded it.
+ * - contributor key: HMAC of the investor and the party (parties.ts), so the rollup can count
+ *   the independent parties behind an investor's outcomes without storing who they are. Keyed
+ *   with the investor, one party looks different on every investor, so outcome rows cannot be
+ *   grouped into one party's history. Contributors that are not a party get
+ *   UNCOUNTED_CONTRIBUTOR: their outcomes count, but not towards any party.
  */
-import { createHash } from "node:crypto";
 import type { CompanyStage } from "@/lib/taxonomy";
 import type { DerivedOutcome } from "./derive";
+import { outcomeHmac, type OutcomeKey } from "./keys";
 import { matchScoreBucket, outcomeDay, type OutcomeKind, type OutcomeSource } from "./model";
 
-export const CONTRIBUTOR_SEPARATOR = ".";
-const CONTRIBUTOR_LENGTH = 16;
-
-function sha256(input: string): string {
-  return createHash("sha256").update(input).digest("hex");
-}
+/** Contributor key of an outcome whose contributor is not a party. */
+export const UNCOUNTED_CONTRIBUTOR = "uncounted";
 
 /**
  * The record an outcome came from. Investor-side outcomes are keyed by the pitch application
@@ -37,21 +35,27 @@ export function investorRecordKey(applicationOrDealId: string): OutcomeRecordKey
   return `investor:${applicationOrDealId}`;
 }
 
-export function contributorKey(investorId: string, workspaceId: string): string {
-  return sha256(`contributor:${investorId}:${workspaceId}`).slice(0, CONTRIBUTOR_LENGTH);
+/** Every dedupe hash made under this key starts with this; any other hash is stale. */
+export function dedupeHashPrefix(key: OutcomeKey): string {
+  return `${key.id}:`;
 }
 
-export type OutcomeIdentity = { investorId: string; workspaceId: string; record: OutcomeRecordKey; kind: OutcomeKind };
+export type OutcomeIdentity = { investorId: string; record: OutcomeRecordKey; kind: OutcomeKind };
 
-export function outcomeDedupeHash({ investorId, workspaceId, record, kind }: OutcomeIdentity): string {
-  return `${contributorKey(investorId, workspaceId)}${CONTRIBUTOR_SEPARATOR}${sha256(`${record}:${kind}`)}`;
+export function outcomeDedupeHash(key: OutcomeKey, { investorId, record, kind }: OutcomeIdentity): string {
+  return `${dedupeHashPrefix(key)}${outcomeHmac(key, `event:${investorId}:${record}:${kind}`)}`;
+}
+
+/** The contributor key for a party's outcomes with an investor; UNCOUNTED_CONTRIBUTOR without a party. */
+export function contributorKey(key: OutcomeKey, investorId: string, party: string | null): string {
+  return party === null ? UNCOUNTED_CONTRIBUTOR : outcomeHmac(key, `party:${investorId}:${party}`);
 }
 
 /** A source record and the coarse features its outcomes carry. */
 export type OutcomeSourceRecord = {
   investorId: string;
-  /** The workspace that holds the record: the founder's for a board card, the investor's otherwise. */
-  workspaceId: string;
+  /** The party behind the record (see parties.ts), or null when its workspace does not count as one. */
+  party: string | null;
   source: OutcomeSource;
   record: OutcomeRecordKey;
   stage: CompanyStage | null;
@@ -69,6 +73,7 @@ export type OutcomeRow = {
   country: string | null;
   matchScore: number | null;
   dedupeHash: string;
+  contributorKey: string;
   createdAt: Date;
   /**
    * For a reply, the same record's no-reply hash (which the reply replaces); for a no reply,
@@ -79,8 +84,9 @@ export type OutcomeRow = {
 
 const PAIRED_KIND: Partial<Record<OutcomeKind, OutcomeKind>> = { reply: "no_reply", no_reply: "reply" };
 
-export function outcomeRows(record: OutcomeSourceRecord, derived: readonly DerivedOutcome[]): OutcomeRow[] {
-  const identity = { investorId: record.investorId, workspaceId: record.workspaceId, record: record.record };
+export function outcomeRows(key: OutcomeKey, record: OutcomeSourceRecord, derived: readonly DerivedOutcome[]): OutcomeRow[] {
+  const identity = { investorId: record.investorId, record: record.record };
+  const contributor = contributorKey(key, record.investorId, record.party);
   return derived.map(({ kind, at }) => {
     const paired = PAIRED_KIND[kind];
     return {
@@ -91,9 +97,10 @@ export function outcomeRows(record: OutcomeSourceRecord, derived: readonly Deriv
       sector: record.sector,
       country: record.country,
       matchScore: matchScoreBucket(record.matchScore),
-      dedupeHash: outcomeDedupeHash({ ...identity, kind }),
+      dedupeHash: outcomeDedupeHash(key, { ...identity, kind }),
+      contributorKey: contributor,
       createdAt: outcomeDay(at),
-      pairedHash: paired ? outcomeDedupeHash({ ...identity, kind: paired }) : null,
+      pairedHash: paired ? outcomeDedupeHash(key, { ...identity, kind: paired }) : null,
     };
   });
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, between, eq, exists, gte, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, exists, gte, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "@/db";
 import {
   applications,
@@ -11,8 +11,12 @@ import {
   raiseStageEvents,
   rounds,
   submissions,
+  subscriptions,
+  workspaceMembers,
   workspaces,
 } from "@/db/schema";
+import type { BillingStatus, WorkspaceKind } from "@/lib/entitlements";
+import type { PlanId } from "@/lib/plans";
 import type { OutreachDirection } from "@/lib/raise/outreach-kinds";
 import type { RaiseStage } from "@/lib/taxonomy";
 import {
@@ -23,13 +27,17 @@ import {
   type RaiseCardActivity,
 } from "./derive";
 import { investorRecordKey, raiseRecordKey, type OutcomeSourceRecord } from "./dedupe";
-import { NO_REPLY_AFTER_DAYS, addDays } from "./model";
+import { NO_REPLY_AFTER_DAYS, addDays, type OutcomeSource } from "./model";
+import { countedParty, type ContributorStanding } from "./parties";
 import { batches } from "./record";
 
 type Executor = Db | Tx;
 
 /** A source record and the outcomes it has earned. */
 export type SourceOutcomes = { record: OutcomeSourceRecord; derived: DerivedOutcome[] };
+
+/** Every source the rollup reads; a rebuild replaces all outcomes from these. */
+export const ROLLUP_SOURCES: readonly OutcomeSource[] = ["raise", "portfolio", "application"];
 
 /** Which records a rollup reads: all of them, those changed since a moment, or given board cards. */
 export type SourceScope = { kind: "all" } | { kind: "changed"; since: Date } | { kind: "cards"; ids: readonly string[] };
@@ -54,6 +62,21 @@ function toYmd(at: Date): string {
   return at.toISOString().slice(0, 10);
 }
 
+/** The workspace's earliest owner member: the person it counts as (see parties.ts). */
+function workspaceOwner(db: Executor) {
+  return db
+    .select({ userId: workspaceMembers.userId })
+    .from(workspaceMembers)
+    .where(and(eq(workspaceMembers.workspaceId, workspaces.id), eq(workspaceMembers.role, "owner")))
+    .orderBy(asc(workspaceMembers.createdAt), asc(workspaceMembers.userId))
+    .limit(1);
+}
+
+/**
+ * Cards a rollup re-reads. Besides cards whose own records changed or reach the no-reply mark,
+ * that is every card of a workspace whose subscription or settings changed or that gained a
+ * member, since its standing as a party, and so its contributor key, may have changed.
+ */
 function cardScope(db: Executor, scope: SourceScope, now: Date): SQL | undefined {
   if (scope.kind === "all") return undefined;
   if (scope.kind === "cards") return inArray(raiseInvestors.id, [...scope.ids]);
@@ -61,6 +84,14 @@ function cardScope(db: Executor, scope: SourceScope, now: Date): SQL | undefined
   const [from, to] = noReplyDueSpan(since, now);
   return or(
     gte(raiseInvestors.updatedAt, since),
+    gte(workspaces.updatedAt, since),
+    gte(subscriptions.updatedAt, since),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(workspaceMembers)
+        .where(and(eq(workspaceMembers.workspaceId, workspaces.id), gte(workspaceMembers.createdAt, since))),
+    ),
     between(raiseInvestors.firstContactAt, from, to),
     exists(
       db
@@ -89,7 +120,10 @@ function cardScope(db: Executor, scope: SourceScope, now: Date): SQL | undefined
 
 type CardRow = {
   id: string;
-  workspaceId: string;
+  workspaceKind: WorkspaceKind;
+  plan: PlanId | null;
+  status: BillingStatus | null;
+  ownerId: string | null;
   investorId: string;
   stage: RaiseStage;
   stageChangedAt: Date;
@@ -156,15 +190,27 @@ async function cardHistories(db: Executor, cards: readonly CardRow[]): Promise<M
   return histories;
 }
 
+function cardStanding(card: CardRow): ContributorStanding {
+  return {
+    workspaceKind: card.workspaceKind,
+    subscription: card.plan && card.status ? { plan: card.plan, status: card.status } : null,
+    ownerId: card.ownerId,
+  };
+}
+
 /**
- * Raise board cards linked to a directory investor, with the outcomes each has earned. The
- * outcomes carry the round's stage and the company's primary sector and country.
+ * Raise board cards linked to a directory investor, with the outcomes each has earned and the
+ * party behind them (the workspace's owner, when it counts as one). The outcomes carry the
+ * round's stage and the company's primary sector and country.
  */
 export async function raiseCardOutcomes(db: Executor, scope: SourceScope, now: Date): Promise<SourceOutcomes[]> {
   const cards: CardRow[] = await db
     .select({
       id: raiseInvestors.id,
-      workspaceId: raiseInvestors.workspaceId,
+      workspaceKind: workspaces.kind,
+      plan: subscriptions.plan,
+      status: subscriptions.status,
+      ownerId: sql<string | null>`(${workspaceOwner(db)})`,
       investorId: investors.id,
       stage: raiseInvestors.stage,
       stageChangedAt: raiseInvestors.stageChangedAt,
@@ -177,6 +223,7 @@ export async function raiseCardOutcomes(db: Executor, scope: SourceScope, now: D
     })
     .from(raiseInvestors)
     .innerJoin(workspaces, eq(workspaces.id, raiseInvestors.workspaceId))
+    .leftJoin(subscriptions, eq(subscriptions.workspaceId, workspaces.id))
     .innerJoin(investors, eq(investors.id, raiseInvestors.investorId))
     .innerJoin(rounds, eq(rounds.id, raiseInvestors.roundId))
     .leftJoin(companies, eq(companies.workspaceId, raiseInvestors.workspaceId))
@@ -191,7 +238,7 @@ export async function raiseCardOutcomes(db: Executor, scope: SourceScope, now: D
       out.push({
         record: {
           investorId: card.investorId,
-          workspaceId: card.workspaceId,
+          party: countedParty(cardStanding(card)),
           source: "raise",
           record: raiseRecordKey(card.id),
           stage: card.roundStage,
@@ -220,8 +267,9 @@ const linkedInvestorWorkspace = and(eq(workspaces.kind, "investor"), realWorkspa
 
 /**
  * Deals and pitch applications in investor workspaces linked to a directory investor, with
- * the outcomes each has earned. The workspace counts as the contributor; the outcomes carry
- * the company's stage, primary sector and country, and no match score (Match is founder-side).
+ * the outcomes each has earned. They are the investor's own record, so they never count
+ * towards a party (see parties.ts); the outcomes carry the company's stage, primary sector
+ * and country, and no match score (Match is founder-side).
  */
 export async function investorSideOutcomes(db: Executor, scope: Exclude<SourceScope, { kind: "cards" }>, now: Date): Promise<SourceOutcomes[]> {
   const since = scope.kind === "changed" ? scope.since : null;
@@ -231,7 +279,6 @@ export async function investorSideOutcomes(db: Executor, scope: Exclude<SourceSc
       .select({
         id: deals.id,
         applicationId: deals.applicationId,
-        workspaceId: deals.workspaceId,
         investorId: investors.id,
         stage: deals.stage,
         stageChangedAt: deals.stageChangedAt,
@@ -247,7 +294,6 @@ export async function investorSideOutcomes(db: Executor, scope: Exclude<SourceSc
     db
       .select({
         id: applications.id,
-        workspaceId: applications.workspaceId,
         investorId: investors.id,
         status: applications.status,
         submittedAt: applications.submittedAt,
@@ -277,7 +323,7 @@ export async function investorSideOutcomes(db: Executor, scope: Exclude<SourceSc
     ...dealRows.map((d) => ({
       record: {
         investorId: d.investorId,
-        workspaceId: d.workspaceId,
+        party: null,
         source: "portfolio" as const,
         record: investorRecordKey(d.applicationId ?? d.id),
         stage: d.companyStage,
@@ -290,7 +336,7 @@ export async function investorSideOutcomes(db: Executor, scope: Exclude<SourceSc
     ...applicationRows.map((a) => ({
       record: {
         investorId: a.investorId,
-        workspaceId: a.workspaceId,
+        party: null,
         source: "application" as const,
         record: investorRecordKey(a.id),
         stage: a.stage,

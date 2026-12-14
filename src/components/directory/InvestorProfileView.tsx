@@ -10,7 +10,8 @@ import { Alert } from "@/components/ui/States";
 import type { InvestorProfile } from "@/lib/directory/investors";
 import { displayHost, stageLabels } from "@/lib/directory/types";
 import { date, integer, money } from "@/lib/format";
-import { MIN_EVIDENCE_OUTCOMES, MIN_EVIDENCE_WORKSPACES, type PublishedStats } from "@/lib/outcomes/model";
+import { ACTIVITY_STATS, bandText, type ActivityStat, type InvestorActivity } from "@/lib/outcomes/bands";
+import { MIN_EVIDENCE_OUTCOMES, MIN_EVIDENCE_PARTIES } from "@/lib/outcomes/model";
 import { WebsiteLink } from "./WebsiteLink";
 import s from "./directory.module.css";
 
@@ -24,6 +25,22 @@ function chequeRange(investor: InvestorProfile): string | null {
   return !max || max === min ? money(min, "USD") : `${money(min, "USD")} to ${money(max, "USD")}`;
 }
 
+const ACTIVITY_LABEL: Record<ActivityStat, string> = {
+  intros: "Intros",
+  replies: "Replies",
+  meetings: "Meetings",
+  passes: "Passes",
+  investments: "Investments",
+};
+
+/** The figures that may be shown, as bands; a figure below the evidence threshold is left out. */
+function activityItems(activity: InvestorActivity): { label: string; value: string }[] {
+  return ACTIVITY_STATS.flatMap((stat) => {
+    const band = activity[stat];
+    return band ? [{ label: ACTIVITY_LABEL[stat], value: bandText(band) }] : [];
+  });
+}
+
 function latestFund(investor: InvestorProfile): string | null {
   if (!investor.fundSizeText && !investor.fundYear) return null;
   return [investor.fundSizeText, investor.fundYear ? `(${investor.fundYear})` : null].filter(Boolean).join(" ");
@@ -31,7 +48,7 @@ function latestFund(investor: InvestorProfile): string | null {
 
 /**
  * Every field the directory holds for one investor (empty fields are left out), and the
- * outcome counts recorded on RoundPath once they may be shown.
+ * outcomes recorded on RoundPath, as bands, once they may be shown.
  */
 export function InvestorProfileView({
   investor,
@@ -40,7 +57,7 @@ export function InvestorProfileView({
   signInHref,
 }: {
   investor: InvestorProfile;
-  activity: PublishedStats | null;
+  activity: InvestorActivity | null;
   saved: boolean;
   signInHref: string | null;
 }) {
@@ -136,19 +153,11 @@ export function InvestorProfileView({
             {activity ? (
               <>
                 <h2>On RoundPath</h2>
-                <Kpis
-                  items={[
-                    { label: "Intros", value: integer(activity.intros) },
-                    { label: "Replies", value: integer(activity.replies) },
-                    { label: "Meetings", value: integer(activity.meetings) },
-                    { label: "Passes", value: integer(activity.passes) },
-                    { label: "Investments", value: integer(activity.investments) },
-                  ]}
-                />
+                <Kpis items={activityItems(activity)} />
                 <p className={s.note}>
-                  Totals from at least {integer(MIN_EVIDENCE_OUTCOMES)} outcomes recorded by at least{" "}
-                  {integer(MIN_EVIDENCE_WORKSPACES)} different founder and investor teams on RoundPath. Counts only, never names
-                  or messages.
+                  Ranges, not exact counts, updated once a day. A figure shows once at least {integer(MIN_EVIDENCE_OUTCOMES)}{" "}
+                  outcomes from at least {integer(MIN_EVIDENCE_PARTIES)} different founders on paid plans stand behind it. Counts
+                  only, never names or messages.
                 </p>
               </>
             ) : null}

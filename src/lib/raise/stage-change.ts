@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { raiseInvestors, raiseStageEvents } from "@/db/schema";
 import { recordAudit } from "@/lib/audit";
-import { syncRaiseCardOutcomes } from "@/lib/outcomes/rollup";
+import { holdRaiseCardOutcomes } from "@/lib/outcomes/rollup";
 import type { WorkspaceContext } from "@/lib/session";
 import type { RaiseStage } from "@/lib/taxonomy";
 import { planStageChange } from "./stage-rules";
@@ -11,8 +11,9 @@ import { planStageChange } from "./stage-rules";
 /**
  * Moves a board card to a stage and a place in that column (`index` among the other cards;
  * null appends). A real stage change also sets the contact and reply timestamps, appends to
- * the stage history, records the card's outcomes for directory investors (see lib/outcomes)
- * and is audited. Returns false when the card is not on this workspace's board.
+ * the stage history, records the card's outcomes for directory investors, held back until the
+ * scheduled rollup publishes them (see lib/outcomes), and is audited. Returns false when the
+ * card is not on this workspace's board.
  */
 export async function moveRaiseInvestor(
   ctx: WorkspaceContext,
@@ -48,7 +49,7 @@ export async function moveRaiseInvestor(
         })
         .where(eq(raiseInvestors.id, card.id));
       await tx.insert(raiseStageEvents).values({ raiseInvestorId: card.id, fromStage: card.stage, toStage: input.to, at: now });
-      if (card.investorId) await syncRaiseCardOutcomes(tx, card.id, now);
+      if (card.investorId) await holdRaiseCardOutcomes(tx, card.id, now);
       await recordAudit(
         {
           workspaceId,

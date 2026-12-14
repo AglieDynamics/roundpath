@@ -11,8 +11,10 @@
  * - Intent, 0 to +10: meetings and investments in the last year, weighted towards the last
  *   six months and towards the founder's stage and sectors.
  * Each is zero until its evidence passes the threshold in lib/outcomes/model (at least 5
- * outcomes from at least 3 workspaces), so an investor without it is neither rewarded nor
- * punished. The score is the sum, kept between 0 and 100.
+ * outcomes from at least 3 independent parties: different people on paid founder plans), so an
+ * investor without it is neither rewarded nor punished. The evidence is what the scheduled
+ * outcomes rollup last published, and results show it as labels and points, never as counts.
+ * The score is the sum, kept between 0 and 100.
  */
 import { integer, money } from "@/lib/format";
 import {
@@ -289,7 +291,7 @@ const noEvidence = (): Fit => fit(0, "", true);
  * Points = round(10 × lift).
  */
 export function responseFit(evidence: ResponseEvidence | null, baseRate: number): Fit {
-  if (!evidence || !meetsEvidenceThreshold({ outcomes: evidence.contacts, workspaces: evidence.workspaces })) return noEvidence();
+  if (!evidence || !meetsEvidenceThreshold({ outcomes: evidence.contacts, parties: evidence.parties })) return noEvidence();
   const rate = posteriorMean(betaPrior(baseRate, RESPONSE_PRIOR_CONTACTS), evidence.replies, evidence.contacts);
   const lift = rate >= baseRate ? (rate - baseRate) / (1 - baseRate) : (rate - baseRate) / baseRate;
   const points = Math.round(COMPONENT_MAX.response * lift);
@@ -334,7 +336,7 @@ export function activityFocus(evidence: IntentEvidence, input: RoundFocus): numb
  * sectors. Intent only rewards: quiet investors fall behind active ones without a penalty.
  */
 export function intentFit(evidence: IntentEvidence | null, input: RoundFocus): Fit {
-  if (!evidence || !meetsEvidenceThreshold({ outcomes: evidence.events, workspaces: evidence.workspaces })) return noEvidence();
+  if (!evidence || !meetsEvidenceThreshold({ outcomes: evidence.events, parties: evidence.parties })) return noEvidence();
   const activity = evidence.recentEvents + OLDER_ACTIVITY_WEIGHT * (evidence.events - evidence.recentEvents);
   const confidence = evidenceConfidence(activity, INTENT_HALF_ACTIVITY);
   const points = Math.round(COMPONENT_MAX.intent * confidence * (0.5 + 0.5 * activityFocus(evidence, input)));

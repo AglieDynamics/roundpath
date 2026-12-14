@@ -8,18 +8,17 @@ import {
   evidenceConfidence,
   matchScoreBucket,
   meetsEvidenceThreshold,
+  nextRollupAt,
   outcomeDay,
   posteriorMean,
-  publishedStats,
-  type OutcomeTally,
 } from "./model";
 
 describe("meetsEvidenceThreshold", () => {
-  it("needs at least 5 outcomes from at least 3 workspaces", () => {
-    expect(meetsEvidenceThreshold({ outcomes: 5, workspaces: 3 })).toBe(true);
-    expect(meetsEvidenceThreshold({ outcomes: 4, workspaces: 3 })).toBe(false);
-    expect(meetsEvidenceThreshold({ outcomes: 50, workspaces: 2 })).toBe(false);
-    expect(meetsEvidenceThreshold({ outcomes: 0, workspaces: 0 })).toBe(false);
+  it("needs at least 5 outcomes from at least 3 parties", () => {
+    expect(meetsEvidenceThreshold({ outcomes: 5, parties: 3 })).toBe(true);
+    expect(meetsEvidenceThreshold({ outcomes: 4, parties: 3 })).toBe(false);
+    expect(meetsEvidenceThreshold({ outcomes: 50, parties: 2 })).toBe(false);
+    expect(meetsEvidenceThreshold({ outcomes: 0, parties: 0 })).toBe(false);
   });
 });
 
@@ -62,19 +61,6 @@ describe("Beta smoothing", () => {
   });
 });
 
-describe("publishedStats", () => {
-  const tally: OutcomeTally = { total: 9, workspaces: 3, replies: 4, noReplies: 2, meetings: 2, passes: 1, investments: 0 };
-
-  it("publishes counts past the threshold, with intros as answered plus unanswered contacts", () => {
-    expect(publishedStats(tally)).toEqual({ intros: 6, replies: 4, meetings: 2, passes: 1, investments: 0 });
-  });
-
-  it("publishes nothing below it", () => {
-    expect(publishedStats({ ...tally, workspaces: 2 })).toBeNull();
-    expect(publishedStats({ ...tally, total: 4 })).toBeNull();
-  });
-});
-
 describe("matchScoreBucket", () => {
   it("stores scores in buckets of ten", () => {
     expect(matchScoreBucket(73)).toBe(70);
@@ -100,5 +86,22 @@ describe("dates", () => {
   it("adds and subtracts days", () => {
     expect(addDays(new Date("2026-12-01T10:00:00Z"), 30).toISOString()).toBe("2026-12-31T10:00:00.000Z");
     expect(addDays(new Date("2026-12-01T10:00:00Z"), -1).toISOString()).toBe("2026-11-30T10:00:00.000Z");
+  });
+});
+
+describe("nextRollupAt", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+
+  it("runs the first rollup now", () => {
+    expect(nextRollupAt(null, now)).toBe(now);
+  });
+
+  it("runs at most once per UTC day, at the start of the day after the last run", () => {
+    expect(nextRollupAt(new Date("2026-12-14T00:03:00Z"), now).toISOString()).toBe("2026-12-15T00:00:00.000Z");
+    expect(nextRollupAt(new Date("2026-12-14T23:59:00Z"), now).toISOString()).toBe("2026-12-15T00:00:00.000Z");
+  });
+
+  it("is already due when the last run was on an earlier day", () => {
+    expect(nextRollupAt(new Date("2026-12-10T09:05:00Z"), now).getTime()).toBeLessThan(now.getTime());
   });
 });

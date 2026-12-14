@@ -296,13 +296,13 @@ describe("keywordFit", () => {
   });
 });
 
-/** Evidence from five workspaces: `replies` of `contacts`. */
-function response(replies: number, contacts: number, workspaces = 5): ResponseEvidence {
-  return { contacts, replies, workspaces };
+/** Evidence from five parties: `replies` of `contacts`. */
+function response(replies: number, contacts: number, parties = 5): ResponseEvidence {
+  return { contacts, replies, parties };
 }
 
 function intent(overrides: Partial<IntentEvidence> = {}): IntentEvidence {
-  return { events: 8, workspaces: 4, recentEvents: 8, activeThisQuarter: false, byStage: {}, bySector: {}, ...overrides };
+  return { events: 8, parties: 4, recentEvents: 8, activeThisQuarter: false, byStage: {}, bySector: {}, ...overrides };
 }
 
 describe("responseFit", () => {
@@ -312,7 +312,7 @@ describe("responseFit", () => {
     expect(responseFit(null, base)).toEqual({ points: 0, reason: "", missingData: true });
   });
 
-  it("is neutral below the threshold: under 5 contacts or under 3 workspaces", () => {
+  it("is neutral below the threshold: under 5 contacts or under 3 parties", () => {
     expect(responseFit(response(4, 4), base)).toEqual({ points: 0, reason: "", missingData: true });
     expect(responseFit(response(10, 10, 2), base)).toEqual({ points: 0, reason: "", missingData: true });
   });
@@ -377,7 +377,7 @@ describe("intentFit", () => {
   it("is neutral without evidence or below the threshold", () => {
     expect(intentFit(null, round)).toEqual({ points: 0, reason: "", missingData: true });
     expect(intentFit(intent({ events: 4, recentEvents: 4 }), round).points).toBe(0);
-    expect(intentFit(intent({ workspaces: 2 }), round).points).toBe(0);
+    expect(intentFit(intent({ parties: 2 }), round).points).toBe(0);
   });
 
   it("rewards recent activity, full for the last six months and half for older", () => {
@@ -521,8 +521,8 @@ describe("rankInvestors", () => {
     expect(rank(NO_EVIDENCE)).toEqual(["ORG-B", "ORG-A"]);
     const thin = { baseReplyRate: 0.3, investors: { "ORG-A": { response: response(4, 4), intent: null } } };
     expect(rank(thin)).toEqual(["ORG-B", "ORG-A"]);
-    const fewTeams = { baseReplyRate: 0.3, investors: { "ORG-A": { response: response(9, 9, 2), intent: null } } };
-    expect(rank(fewTeams)).toEqual(["ORG-B", "ORG-A"]);
+    const fewParties = { baseReplyRate: 0.3, investors: { "ORG-A": { response: response(9, 9, 2), intent: null } } };
+    expect(rank(fewParties)).toEqual(["ORG-B", "ORG-A"]);
     const enough = { baseReplyRate: 0.3, investors: { "ORG-A": { response: response(5, 5), intent: null } } };
     expect(rank(enough)).toEqual(["ORG-A", "ORG-B"]);
   });

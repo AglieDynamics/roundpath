@@ -17,7 +17,7 @@ import { integer } from "@/lib/format";
 import { DEFAULT_MATCH_INPUT, hasMatchParams, matchHref, parseMatchParams } from "@/lib/match/params";
 import { componentRange } from "@/lib/match/score";
 import { getMatchProfile } from "@/lib/match/server";
-import { MIN_EVIDENCE_OUTCOMES, MIN_EVIDENCE_WORKSPACES } from "@/lib/outcomes/model";
+import { MIN_EVIDENCE_OUTCOMES, MIN_EVIDENCE_PARTIES } from "@/lib/outcomes/model";
 
 export const metadata: Metadata = {
   title: "Match",
@@ -79,9 +79,9 @@ export default function MatchPage({ searchParams }: PageProps<"/match">) {
           <span className="num">{componentRange("response")}</span>, for how often an investor replies, and intent,{" "}
           <span className="num">{componentRange("intent")}</span>, for their meetings and investments in the past year.
           Each counts only once it rests on at least <span className="num">{integer(MIN_EVIDENCE_OUTCOMES)}</span>{" "}
-          outcomes from at least <span className="num">{integer(MIN_EVIDENCE_WORKSPACES)}</span> different teams, and
-          uses counts only, never names or messages. Scores stay between 0 and 100. A score is a guide to fit, not a
-          promise of interest.
+          outcomes from at least <span className="num">{integer(MIN_EVIDENCE_PARTIES)}</span> different founders on paid
+          plans, updates once a day, and uses counts only, never names or messages. Scores stay between 0 and 100. A score
+          is a guide to fit, not a promise of interest.
         </p>
       </div>
       <BackToTop />

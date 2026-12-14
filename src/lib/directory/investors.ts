@@ -4,7 +4,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { getDb } from "@/db";
 import { investorStats, investors } from "@/db/schema";
 import { OUTCOMES_CACHE_TAG } from "@/lib/outcomes/evidence";
-import type { PublishedStats } from "@/lib/outcomes/model";
+import { investorActivity, type InvestorActivity } from "@/lib/outcomes/bands";
 import { buildFacets, countryRegionMap, type DirectoryData, type DirectoryInvestor } from "./types";
 
 /** Tag on every cached read of the investors table; revalidate it after the directory is reloaded. */
@@ -133,11 +133,12 @@ export async function getInvestorProfile(id: string): Promise<InvestorProfile | 
 }
 
 /**
- * What founders and investors recorded with an investor on RoundPath, as counts. The rollup
- * keeps a row only for investors past the evidence threshold, so null means there is nothing
- * that may be shown. Cached briefly, apart from the profile, so new outcomes show soon.
+ * What founders and investors recorded with an investor on RoundPath, as bands. Only the
+ * scheduled rollup writes investor_stats, keeping a row only for investors with a figure past
+ * the evidence threshold, so null means there is nothing that may be shown. Cached briefly,
+ * apart from the profile, so a rollup's changes show soon after it runs.
  */
-export async function getInvestorActivity(id: string): Promise<PublishedStats | null> {
+export async function getInvestorActivity(id: string): Promise<InvestorActivity | null> {
   "use cache";
   cacheLife("minutes");
   cacheTag(OUTCOMES_CACHE_TAG);
@@ -153,5 +154,5 @@ export async function getInvestorActivity(id: string): Promise<PublishedStats | 
     .from(investorStats)
     .where(eq(investorStats.investorId, id))
     .limit(1);
-  return row ?? null;
+  return row ? investorActivity(row) : null;
 }
