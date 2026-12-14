@@ -261,6 +261,8 @@ export const qualitySamples = pgTable("quality_samples", {
   secondPartnerId: text("second_partner_id").references(() => user.id, { onDelete: "set null" }),
   /** Grade distance between the released verdict and the second read (0 = agree). */
   gradeDifference: integer("grade_difference"),
+  /** The second partner's own grade (A to D), recorded with their read. */
+  secondGrade: text("second_grade"),
   notes: text("notes"),
   discussedAt: timestamp("discussed_at", { withTimezone: true }),
   createdAt: createdAt(),
