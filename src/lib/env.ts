@@ -13,7 +13,7 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
 
   BETTER_AUTH_SECRET: z.string().min(32),
-  /** 32 random bytes, base64. Encrypts webhook signing secrets at rest. */
+  /** 32 random bytes, base64. Encrypts secrets at rest: webhook signing secrets and connected-account tokens. */
   APP_ENCRYPTION_KEY: z.string().min(40),
   CRON_SECRET: z.string().min(16),
 

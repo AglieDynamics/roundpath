@@ -140,7 +140,8 @@ export const outreach = pgTable(
   },
   (t) => [
     index("outreach_investor_idx").on(t.raiseInvestorId, t.occurredAt),
-    uniqueIndex("outreach_external_idx").on(t.workspaceId, t.source, t.externalId),
+    // One synced email can involve several investors on the board: one row each.
+    uniqueIndex("outreach_external_idx").on(t.workspaceId, t.source, t.externalId, t.raiseInvestorId),
   ],
 );
 

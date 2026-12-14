@@ -40,6 +40,10 @@ export const integrationConnections = pgTable(
   },
   (t) => [
     uniqueIndex("integration_connections_owner_idx").on(t.workspaceId, t.userId, t.provider),
+    // One mailbox per person per workspace, whichever provider it is with.
+    uniqueIndex("integration_connections_mailbox_idx")
+      .on(t.workspaceId, t.userId)
+      .where(sql`${t.provider} in ('google', 'microsoft')`),
     // A workspace has one HubSpot portal, whoever connected it.
     uniqueIndex("integration_connections_hubspot_idx").on(t.workspaceId).where(sql`${t.provider} = 'hubspot'`),
   ],

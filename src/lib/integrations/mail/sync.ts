@@ -109,7 +109,7 @@ async function logMessages(sync: SyncContext, messages: readonly (MailMessage | 
   await getDb()
     .insert(outreach)
     .values(rows)
-    .onConflictDoNothing({ target: [outreach.workspaceId, outreach.source, outreach.externalId] });
+    .onConflictDoNothing({ target: [outreach.workspaceId, outreach.source, outreach.externalId, outreach.raiseInvestorId] });
 }
 
 async function gmailMessages(sync: SyncContext, ids: readonly string[]): Promise<(MailMessage | null)[]> {

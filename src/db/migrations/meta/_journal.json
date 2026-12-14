@@ -85,6 +85,13 @@
       "when": 1797250847264,
       "tag": "0011_hubspot_one_per_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797251184758,
+      "tag": "0012_outreach_per_investor_and_one_mailbox",
+      "breakpoints": true
     }
   ]
 }
