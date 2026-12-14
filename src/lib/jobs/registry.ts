@@ -4,7 +4,10 @@ import { sendEmail } from "@/lib/email";
 import { evaluationJobHandlers } from "@/lib/evaluate/jobs";
 import { premiumJobHandlers } from "@/lib/evaluate/premium-jobs";
 import { intakeJobHandlers } from "@/lib/intake/jobs";
+import { hubspotJobHandlers } from "@/lib/integrations/hubspot/jobs";
+import { mailJobHandlers } from "@/lib/integrations/mail/jobs";
 import { lpJobHandlers } from "@/lib/lp/jobs";
+import { outcomeJobHandlers } from "@/lib/outcomes/jobs";
 import { submissionJobHandlers } from "@/lib/raise/submission-jobs";
 import { reviewJobHandlers } from "@/lib/review/jobs";
 import { taskJobHandlers } from "@/lib/raise/tasks-jobs";
@@ -35,4 +38,7 @@ export const jobRegistry: JobRegistry = {
   ...premiumJobHandlers,
   ...lpJobHandlers,
   ...reviewJobHandlers,
+  ...hubspotJobHandlers,
+  ...mailJobHandlers,
+  ...outcomeJobHandlers,
 };

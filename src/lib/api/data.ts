@@ -6,6 +6,7 @@ import { applications, companyUpdates, deals, marks, portfolioCompanies, positio
 import { orderStates } from "@/lib/intake/applications";
 import { getCountryData } from "@/lib/intake/countries";
 import { canonicalCountry, readWebsite } from "@/lib/intake/fields";
+import { enqueueHubspotDealSync } from "@/lib/integrations/hubspot/jobs";
 import { emitWebhookEvent } from "@/lib/webhooks/emit";
 import { emitPositionMarked } from "@/lib/webhooks/portfolio-events";
 import { auditAs, type Actor } from "./actor";
@@ -149,6 +150,7 @@ export async function createDeal(workspaceId: string, input: z.output<typeof dea
   });
   const resource = dealResource(row);
   await emitWebhookEvent(workspaceId, "deal.stage_changed", { deal: resource, previousStage: null });
+  await enqueueHubspotDealSync(workspaceId, row.id);
   return resource;
 }
 

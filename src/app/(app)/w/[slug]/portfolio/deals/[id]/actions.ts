@@ -9,6 +9,7 @@ import { dealDocuments, deals, diligenceItems, files, icMemos } from "@/db/schem
 import { fail, ok, toActionError, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { recordAudit } from "@/lib/audit";
 import { integer } from "@/lib/format";
+import { enqueueHubspotDealSync } from "@/lib/integrations/hubspot/jobs";
 import { insertDefaultChecklist, isWorkspaceMember } from "@/lib/portfolio/deals";
 import { dealDetailsSchema, dealFormInput, domainFromWebsite } from "@/lib/portfolio/deals-rules";
 import {
@@ -46,6 +47,7 @@ export async function updateDealAction(slug: string, dealId: string, formData: F
       .where(and(eq(deals.id, dealId), eq(deals.workspaceId, ctx.workspace.id)))
       .returning({ id: deals.id });
     if (updated.length === 0) return fail(GONE);
+    await enqueueHubspotDealSync(ctx.workspace.id, dealId);
     refresh();
     return ok(null);
   } catch (error) {
@@ -103,6 +105,8 @@ export async function deleteDealAction(slug: string, dealId: string): Promise<Ac
       return true;
     });
     if (!removed) return fail(GONE);
+    // The deal stays in HubSpot; the sync forgets its mapping.
+    await enqueueHubspotDealSync(workspaceId, dealId);
   } catch (error) {
     return toActionError(error);
   }

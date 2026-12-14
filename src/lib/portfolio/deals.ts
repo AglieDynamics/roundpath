@@ -13,6 +13,7 @@ import { placeInColumn } from "./deals-board";
 import { DEAL_SOURCE_LABEL, DEAL_SOURCES, planDealMove, type DealSource } from "./deals-rules";
 import { DEFAULT_DILIGENCE_ITEMS } from "./diligence-rules";
 import { emitDealStageChanged } from "@/lib/webhooks/portfolio-events";
+import { enqueueHubspotDealSync } from "@/lib/integrations/hubspot/jobs";
 
 /** Data access for the deal pipeline. Every query is scoped to one investor workspace. */
 
@@ -175,7 +176,10 @@ export async function moveDeal(
       .where(and(eq(deals.workspaceId, workspaceId), inArray(deals.id, ordered)));
     return { result: "moved", from: plan.kind === "move" ? deal.stage : null };
   });
-  if (outcome.from) await emitDealStageChanged(workspaceId, input.id, outcome.from);
+  if (outcome.from) {
+    await emitDealStageChanged(workspaceId, input.id, outcome.from);
+    await enqueueHubspotDealSync(workspaceId, input.id);
+  }
   return outcome.result;
 }
 

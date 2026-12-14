@@ -8,6 +8,7 @@ import { dealDocuments, deals, files } from "@/db/schema";
 import { fail, ok, toActionError, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { recordAudit } from "@/lib/audit";
 import { beginUpload, finishUpload, UPLOAD_RULES } from "@/lib/files";
+import { enqueueHubspotDealSync } from "@/lib/integrations/hubspot/jobs";
 import { insertDeal, isWorkspaceMember, moveDeal } from "@/lib/portfolio/deals";
 import {
   DEAL_DOCUMENT_LABEL_MAX,
@@ -40,6 +41,7 @@ export async function addDealAction(slug: string, formData: FormData): Promise<A
       insertDeal(tx, ctx, { ...rest, website, domain: domainFromWebsite(website), ownerId }),
     );
     await emitDealStageChanged(ctx.workspace.id, id, null);
+    await enqueueHubspotDealSync(ctx.workspace.id, id);
     refresh();
     return ok({ id });
   } catch (error) {

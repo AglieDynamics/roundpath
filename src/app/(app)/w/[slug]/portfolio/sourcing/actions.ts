@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { deals, listingHides, theses } from "@/db/schema";
 import { fail, ok, toActionError, zodFieldErrors, type ActionResult } from "@/lib/action-result";
+import { enqueueHubspotDealSync } from "@/lib/integrations/hubspot/jobs";
 import { insertDeal } from "@/lib/portfolio/deals";
 import { domainFromWebsite } from "@/lib/portfolio/deals-rules";
 import { dealNotesFromListing } from "@/lib/portfolio/listing-rules";
@@ -124,7 +125,10 @@ export async function addListingToPipelineAction(
       });
       return { dealId, created: true };
     });
-    if (result.created) await emitDealStageChanged(ctx.workspace.id, result.dealId, null);
+    if (result.created) {
+      await emitDealStageChanged(ctx.workspace.id, result.dealId, null);
+      await enqueueHubspotDealSync(ctx.workspace.id, result.dealId);
+    }
     refresh();
     return ok(result);
   } catch (error) {

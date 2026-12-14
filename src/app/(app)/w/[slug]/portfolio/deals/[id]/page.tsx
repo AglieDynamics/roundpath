@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
+import { HubspotDealLink } from "@/components/integrations/hubspot/HubspotDealLink";
 import { DealDetailsForm } from "@/components/portfolio/deals/DealDetailsForm";
 import { DealDocuments } from "@/components/portfolio/deals/DealDocuments";
 import { DealHistory } from "@/components/portfolio/deals/DealHistory";
@@ -89,16 +90,15 @@ async function DealPage({ params }: { params: Promise<{ slug: string; id: string
           ) : undefined
         }
         actions={
-          canEdit ? (
-            <>
-              {canUse(ctx.access, "lp_reporting") ? (
-                <ButtonLink href={`/w/${slug}/portfolio/coinvest/new?deal=${deal.id}`} variant="secondary">
-                  Share for co-invest
-                </ButtonLink>
-              ) : null}
-              <DeleteDeal slug={slug} dealId={deal.id} companyName={deal.companyName} />
-            </>
-          ) : null
+          <>
+            <HubspotDealLink workspaceId={workspaceId} dealId={deal.id} />
+            {canEdit && canUse(ctx.access, "lp_reporting") ? (
+              <ButtonLink href={`/w/${slug}/portfolio/coinvest/new?deal=${deal.id}`} variant="secondary">
+                Share for co-invest
+              </ButtonLink>
+            ) : null}
+            {canEdit ? <DeleteDeal slug={slug} dealId={deal.id} companyName={deal.companyName} /> : null}
+          </>
         }
       />
       <div className={s.column2}>
