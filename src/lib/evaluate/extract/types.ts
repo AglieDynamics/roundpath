@@ -3,6 +3,7 @@
  * custom-content document: the API cites those documents block by block, so a block's anchor
  * says where in the file a cited claim came from. Pure: safe for tests.
  */
+import type { OfficeKind } from "../material";
 
 /** Where a block sits in its file: a sheet (and its row, except for the sheet's heading) or a paragraph. */
 export type BlockAnchor = { kind: "sheet"; sheet: string; row: number | null } | { kind: "paragraph"; paragraph: number };
@@ -20,5 +21,8 @@ export type ExtractedText = {
 
 export type Extraction =
   | ({ readable: true } & ExtractedText)
-  /** `cause` is the parser's error when the file failed to parse, for the operator log. */
+  /** `cause` says what went wrong when the parser failed or the worker stopped, for the operator log. */
   | { readable: false; reason: string; cause?: unknown };
+
+/** What the reading worker is started with: the file's own copy, moved to it rather than cloned. */
+export type ParseRequest = { kind: OfficeKind; bytes: Uint8Array };

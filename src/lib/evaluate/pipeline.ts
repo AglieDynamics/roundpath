@@ -20,6 +20,7 @@ import {
   scoreRound,
   type MaterialFile,
 } from "./claude";
+import { draftFailedNotice, type OrderNotice } from "./draft-notice";
 import { computeFinancials, DEFAULT_FUND_LENS, evaluateRound, reconcileRuns, RECOMMENDATION_LABEL, type InputStage } from "./engine";
 import { extractOfficeFile } from "./extract";
 import { blankInputs, COMPANY_MAX, evaluationInputsSchema, inputStageFor, withExtractedFigures } from "./inputs";
@@ -27,6 +28,7 @@ import { byRole, readability } from "./material";
 import { composeMemo, memoText } from "./memo";
 import type { ExtractedFigures, FigureSources } from "./model-output";
 import { latestEvaluation, orderMaterial, type OrderMaterial, type OrderRow } from "./orders";
+import { orderPagePath } from "./premium";
 import { TIER_LABEL } from "./tiers";
 import { servedModels, summariseUsage, type CallUsage } from "./usage";
 import { SCORECARD_VERSION, type StoredScorecard } from "./view";
@@ -87,8 +89,8 @@ export function readerFailureReason(error: unknown): string | null {
 
 /**
  * Reads the readable files from storage; the rest are listed as unread with the reason. Excel
- * and Word files are turned into text here; one that fails is listed as unread, and the parts
- * of one that the reader's limits leave out are listed too.
+ * and Word files are turned into text in a worker thread (see ./extract); one that fails is
+ * listed as unread, and the parts of one that the reader's limits leave out are listed too.
  */
 async function loadMaterialFiles(rows: readonly OrderMaterial[]): Promise<{ readable: MaterialFile[]; unread: UnreadFile[] }> {
   const readable: MaterialFile[] = [];
@@ -154,16 +156,17 @@ async function loadOrder(orderId: string): Promise<LoadedOrder | null> {
   return row ? { ...row.order, workspaceSlug: row.workspaceSlug } : null;
 }
 
+/** The page where the orderer follows the order: an investor's application page for the reviews they requested. */
 function orderUrl(order: LoadedOrder): string {
-  return absoluteUrl(`/w/${order.workspaceSlug}/raise/evaluations/${order.id}`, env.APP_URL);
+  return absoluteUrl(orderPagePath(order.workspaceSlug, order), env.APP_URL);
 }
 
-/** Emails the person who ordered the evaluation, when there is one. */
-async function notifyOrderer(order: LoadedOrder, subject: string, lines: string[], dedupeKey: string): Promise<void> {
+/** Emails the person who ordered the evaluation, when there is one, with a link to the order. */
+async function notifyOrderer(order: LoadedOrder, notice: OrderNotice, dedupeKey: string): Promise<void> {
   if (!order.orderedBy) return;
   const [orderer] = await getDb().select({ email: user.email }).from(user).where(eq(user.id, order.orderedBy)).limit(1);
   if (!orderer) return;
-  await enqueueJob("email.send", { to: orderer.email, subject, text: [...lines, "", orderUrl(order)].join("\n") }, { dedupeKey });
+  await enqueueJob("email.send", { to: orderer.email, subject: notice.subject, text: [...notice.lines, "", orderUrl(order)].join("\n") }, { dedupeKey });
 }
 
 /** Marks a still-ordered order failed, audits it and tells the orderer. Does nothing if it moved on. */
@@ -189,12 +192,7 @@ async function markFailed(order: LoadedOrder, reason: string, usage: readonly Ca
     return true;
   });
   if (!failed) return;
-  await notifyOrderer(
-    order,
-    `We couldn’t finish your evaluation of ${order.companyName}`,
-    [reason, "", "Open the order to try again:"],
-    `evaluation.failed:${order.id}:${order.updatedAt.getTime()}`,
-  );
+  await notifyOrderer(order, draftFailedNotice(order, reason), `evaluation.failed:${order.id}:${order.updatedAt.getTime()}`);
 }
 
 /** Marks an order failed after the job ran out of retries on transient errors. */
@@ -369,8 +367,10 @@ export async function draftEvaluation(orderId: string): Promise<{ evaluationId: 
     if (releaseNow) {
       await notifyOrderer(
         order,
-        `Your ${TIER_LABEL[order.tier]} evaluation of ${order.companyName} is ready`,
-        [`Grade ${result.aggregate.grade}, ${RECOMMENDATION_LABEL[result.aggregate.recommendation].toLowerCase()}.`, "", "Open the scorecard:"],
+        {
+          subject: `Your ${TIER_LABEL[order.tier]} evaluation of ${order.companyName} is ready`,
+          lines: [`Grade ${result.aggregate.grade}, ${RECOMMENDATION_LABEL[result.aggregate.recommendation].toLowerCase()}.`, "", "Open the scorecard:"],
+        },
         `evaluation.ready:${saved.id}`,
       );
     }

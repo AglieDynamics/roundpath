@@ -1,9 +1,13 @@
 import ExcelJS from "exceljs";
 import type { Workbook } from "exceljs";
 import { describe, expect, it } from "vitest";
-import { extractOfficeFile, notReadReason } from "./index";
+import { checkContainer } from "./container";
+import { OFFICE_LIMITS } from "./limits";
+import { parseOfficeFile } from "./parse";
+import { notReadReason } from "./reasons";
+import { entryNames, xlsxFile } from "./test-zip";
 import type { Extraction } from "./types";
-import { columnName, WORKBOOK_LIMITS } from "./xlsx";
+import { columnName, WORKBOOK_LIMITS, WORKBOOK_PARTS } from "./xlsx";
 
 async function xlsx(build: (workbook: Workbook) => void): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
@@ -37,7 +41,7 @@ describe("Excel reader", () => {
       assumptions.getCell("B4").value = "Pricing |  per\nseat";
     });
 
-    const result = read(await extractOfficeFile("xlsx", bytes));
+    const result = read(await parseOfficeFile("xlsx", bytes));
     expect(result.omitted).toEqual([]);
     expect(result.blocks).toEqual([
       { text: "Sheet P&L: used range A1:C5; rows list columns A to C.", anchor: { kind: "sheet", sheet: "P&L", row: null } },
@@ -66,7 +70,7 @@ describe("Excel reader", () => {
       wide.addRow(Array.from({ length: 120 }, (_, i) => i + 1));
     });
 
-    const result = read(await extractOfficeFile("xlsx", bytes));
+    const result = read(await parseOfficeFile("xlsx", bytes));
     const dataRows = result.blocks.filter((b) => b.anchor.kind === "sheet" && b.anchor.sheet === "Data" && b.anchor.row !== null);
     expect(dataRows).toHaveLength(WORKBOOK_LIMITS.rowsPerSheet);
     expect(dataRows.at(-1)).toEqual({ text: "Row 500: Customer 500 | 1000", anchor: { kind: "sheet", sheet: "Data", row: 500 } });
@@ -93,7 +97,7 @@ describe("Excel reader", () => {
       }
     });
 
-    const result = read(await extractOfficeFile("xlsx", bytes));
+    const result = read(await parseOfficeFile("xlsx", bytes));
     const chars = (sheet: string) =>
       result.blocks.filter((b) => b.anchor.kind === "sheet" && b.anchor.sheet === sheet).reduce((n, b) => n + b.text.length, 0);
     for (const sheet of ["S1", "S2", "S3", "S4", "S5"]) expect(chars(sheet)).toBeLessThanOrEqual(WORKBOOK_LIMITS.charsPerSheet);
@@ -112,7 +116,7 @@ describe("Excel reader", () => {
     const bytes = await xlsx((workbook) => {
       workbook.addWorksheet("Notes").addRow(["y".repeat(WORKBOOK_LIMITS.charsPerCell + 50)]);
     });
-    const row = read(await extractOfficeFile("xlsx", bytes)).blocks[1];
+    const row = read(await parseOfficeFile("xlsx", bytes)).blocks[1];
     expect(row?.text).toBe(`Row 1: ${"y".repeat(WORKBOOK_LIMITS.charsPerCell)}…`);
   });
 
@@ -120,18 +124,52 @@ describe("Excel reader", () => {
     const bytes = await xlsx((workbook) => {
       workbook.addWorksheet("Empty").getCell("A1").numFmt = "0%";
     });
-    expect(await extractOfficeFile("xlsx", bytes)).toEqual({ readable: false, reason: "The workbook has no values." });
+    expect(await parseOfficeFile("xlsx", bytes)).toEqual({ readable: false, reason: "The workbook has no values." });
   });
 
   it("turns damaged files into a reason instead of throwing", async () => {
     const good = await xlsx((workbook) => {
       workbook.addWorksheet("P&L").addRow(["Revenue", 985]);
     });
-    expect(await extractOfficeFile("xlsx", good.subarray(0, good.length - 40))).toEqual({
+    expect(await parseOfficeFile("xlsx", good.subarray(0, good.length - 40))).toEqual({
       readable: false,
       reason: notReadReason("xlsx", "damaged"),
     });
-    expect(await extractOfficeFile("xlsx", Buffer.from("Revenue,985\n"))).toEqual({ readable: false, reason: notReadReason("xlsx", "damaged") });
+    expect(await parseOfficeFile("xlsx", Buffer.from("Revenue,985\n"))).toEqual({ readable: false, reason: notReadReason("xlsx", "damaged") });
+  });
+
+  it("hides the ranges ExcelJS would expand cell by cell, so a few bytes can't ask for billions of cells", async () => {
+    const everything = "A1:XFD1048576";
+    const bytes = xlsxFile({
+      sheetData: `<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>985</v></c></row>`,
+      afterSheetData: `<cols><col min="1" max="2000000000" width="12"/></cols><mergeCells count="1"><mergeCell ref="${everything}"/></mergeCells><dataValidations count="1"><dataValidation type="whole" sqref="${everything}"><formula1>1</formula1></dataValidation></dataValidations>`,
+      sharedStrings: ["Revenue"],
+      workbook: `<definedNames><definedName name="Everything">Data!$A$1:$XFD$1048576</definedName></definedNames>`,
+    });
+    expect(bytes.length).toBeLessThan(4 * 1024);
+
+    // Checked first, because parsing the file as it was can abort the whole test process.
+    const check = checkContainer(bytes, OFFICE_LIMITS.xlsx, WORKBOOK_PARTS);
+    if (!check.ok) throw new Error(`Expected the workbook to pass the container check: ${check.problem}`);
+    expect(entryNames(check.archive)).toContain("xl/worksheets/sheet1.xml");
+    for (const element of ["<cols", "<mergeCells", "<dataValidations", "<definedNames", "</mergeCells"]) {
+      expect(check.archive.includes(element)).toBe(false);
+    }
+
+    const result = read(await parseOfficeFile("xlsx", bytes));
+    expect(result.blocks.map((b) => b.text)).toEqual(["Sheet Data: used range A1:B1; rows list columns A to B.", "Row 1: Revenue | 985"]);
+  });
+
+  it("reads a long shared string in thousands of cells as cheaply as a short one", async () => {
+    // Every cell refers to the same 1 MB string. Normalising it whole for each cell took hours.
+    const long = "Revenue grows   ".repeat(64 * 1024);
+    const rows = Array.from({ length: 20_000 }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="s"><v>0</v></c></row>`).join("");
+    const result = read(await parseOfficeFile("xlsx", xlsxFile({ sheetData: rows, sharedStrings: [long] })));
+
+    const cut = `Row 1: ${"Revenue grows ".repeat(72).slice(0, WORKBOOK_LIMITS.charsPerCell)}…`;
+    expect(result.blocks[1]?.text).toBe(cut);
+    expect(result.blocks[0]?.text).toBe("Sheet Data: used range A1:A20000; rows list columns A to A.");
+    expect(result.omitted).toEqual([expect.stringMatching(/^Rows \d+ to 20,000 of sheet Data, over the reader’s limit of 60,000 characters a sheet\.$/)]);
   });
 
   it("names columns as Excel does", () => {

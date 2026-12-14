@@ -27,10 +27,11 @@ export type OfficeKind = "xlsx" | "docx";
 export const OFFICE_APP: Record<OfficeKind, string> = { xlsx: "Excel", docx: "Word" };
 
 /**
- * Excel and Word files are ZIP archives. The reader refuses one that really unpacks to more
- * than this (checked before parsing), so a larger upload can't pass either. The Excel parser
- * holds the whole workbook in memory, about 13 times its unpacked size (measured: 29 MB took
- * 360 MB); Word text is read without the images, which still count here.
+ * Excel and Word files are ZIP archives. The reader refuses one whose entries really unpack to
+ * more than this in total (checked before parsing), so a larger upload can't pass either; Word
+ * images count here although their text isn't read. The parsers' memory is bounded by the
+ * tighter caps on each part and on its markup (see extract/limits.ts), and parsing runs in a
+ * worker thread with its own heap limit.
  */
 export const MAX_OFFICE_UNPACKED_BYTES: Record<OfficeKind, number> = { xlsx: 50 * 1024 ** 2, docx: 100 * 1024 ** 2 };
 

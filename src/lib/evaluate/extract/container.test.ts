@@ -1,66 +1,28 @@
-import { deflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
-import { checkContainer, MAX_ENTRIES } from "./container";
+import { checkContainer, MAX_ENTRIES, type ContainerCheck, type ContainerLimits, type PartRules } from "./container";
+import { entryNames, zip } from "./test-zip";
 
-type Entry = {
-  name: string;
-  data: Buffer;
-  /** 0 stored, 8 deflated; anything else is a method the guard doesn't open. */
-  method?: number;
-  flags?: number;
-  /** What the headers claim the entry unpacks to; the guard must not trust it. */
-  declaredSize?: number;
-};
+const KB = 1024;
 
-/**
- * A ZIP archive written byte by byte, so tests can build the hostile files a writer library
- * refuses to produce. `repeat` adds that many extra directory entries pointing at the first
- * entry's data, the overlapping-entries trick.
- */
-function zip(entries: readonly Entry[], repeat = 0): Buffer {
-  const locals: Buffer[] = [];
-  const directory: Buffer[] = [];
-  let offset = 0;
-  const records: { header: Buffer; offset: number }[] = [];
-  for (const entry of entries) {
-    const method = entry.method ?? 8;
-    const body = method === 8 ? deflateRawSync(entry.data) : entry.data;
-    const name = Buffer.from(entry.name);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(entry.flags ?? 0, 6);
-    local.writeUInt16LE(method, 8);
-    local.writeUInt32LE(body.length, 18);
-    local.writeUInt32LE(entry.declaredSize ?? entry.data.length, 22);
-    local.writeUInt16LE(name.length, 26);
-    locals.push(local, name, body);
+/** Every entry is XML unless its name says media; nothing is rewritten. */
+const PARTS: PartRules = { isXml: (name) => !name.startsWith("media/"), keepOtherParts: true, rewrite: (_name, content) => content };
 
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt16LE(entry.flags ?? 0, 8);
-    central.writeUInt16LE(method, 10);
-    central.writeUInt32LE(body.length, 20);
-    central.writeUInt32LE(entry.declaredSize ?? entry.data.length, 24);
-    central.writeUInt16LE(name.length, 28);
-    central.writeUInt32LE(offset, 42);
-    records.push({ header: Buffer.concat([central, name]), offset });
-    offset += local.length + name.length + body.length;
-  }
-  for (const record of records) directory.push(record.header);
-  for (let i = 0; i < repeat; i++) directory.push(records[0]!.header);
+const limits = (unpackedBytes: number, overrides: Partial<ContainerLimits> = {}): ContainerLimits => ({
+  unpackedBytes,
+  partBytes: unpackedBytes,
+  markup: Number.MAX_SAFE_INTEGER,
+  ...overrides,
+});
 
-  const directoryBytes = Buffer.concat(directory);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(directory.length, 8);
-  end.writeUInt16LE(directory.length, 10);
-  end.writeUInt32LE(directoryBytes.length, 12);
-  end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, directoryBytes, end]);
+const check = (bytes: Buffer, unpackedBytes: number, overrides: Partial<ContainerLimits> = {}, rules: PartRules = PARTS) =>
+  checkContainer(bytes, limits(unpackedBytes, overrides), rules);
+
+const refused = (problem: string) => ({ ok: false, problem });
+
+function archiveOf(result: ContainerCheck): Buffer {
+  if (!result.ok) throw new Error(`Expected the archive to pass: ${result.problem}`);
+  return result.archive;
 }
 
 /** The start of an OLE compound file, the container of encrypted Office files and of .xls and .doc. */
@@ -68,64 +30,126 @@ function ole(streamName: string): Buffer {
   return Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(504), Buffer.from(streamName, "utf16le")]);
 }
 
-const KB = 1024;
-
 describe("Office file guard", () => {
-  it("passes a real workbook within the budget", async () => {
+  it("passes a real workbook within the budget, rebuilt so the parser still reads it", async () => {
     const workbook = new ExcelJS.Workbook();
     workbook.addWorksheet("P&L").addRow(["Revenue", 985]);
-    const bytes = Buffer.from(await workbook.xlsx.writeBuffer());
-    expect(checkContainer(bytes, 1024 * KB)).toEqual({ ok: true });
+    const archive = archiveOf(check(Buffer.from(await workbook.xlsx.writeBuffer()), 1024 * KB));
+
+    const reread = new ExcelJS.Workbook();
+    await reread.xlsx.load(new Uint8Array(archive).buffer);
+    expect(reread.getWorksheet("P&L")?.getRow(1).values).toEqual([undefined, "Revenue", 985]);
   });
 
   it("measures what entries really unpack to, whatever the headers claim", () => {
     const bomb = zip([{ name: "xl/worksheets/sheet1.xml", data: Buffer.alloc(64 * KB), declaredSize: 10 }]);
     expect(bomb.length).toBeLessThan(KB);
-    expect(checkContainer(bomb, 32 * KB)).toEqual({ ok: false, problem: "too_large" });
-    expect(checkContainer(bomb, 64 * KB)).toEqual({ ok: true });
+    expect(check(bomb, 32 * KB)).toEqual(refused("too_large"));
+    expect(check(bomb, 64 * KB).ok).toBe(true);
   });
 
-  it("counts every directory entry, even ones that share data", () => {
-    const overlapping = zip([{ name: "a.xml", data: Buffer.alloc(10 * KB) }], 9);
-    expect(checkContainer(overlapping, 99 * KB)).toEqual({ ok: false, problem: "too_large" });
-    expect(checkContainer(overlapping, 100 * KB)).toEqual({ ok: true });
+  it("reads every directory record, whatever count the end record declares", () => {
+    // Declaring no entries used to skip the check while the parser still unpacked them all.
+    const media = Array.from({ length: 5 }, (_, i) => ({ name: `xl/media/image${i}.png`, data: Buffer.alloc(200 * KB) }));
+    expect(check(zip(media), 1024 * KB).ok).toBe(true);
+    expect(check(zip(media, { declaredEntries: 0 }), 512 * KB)).toEqual(refused("damaged"));
+    expect(check(zip(media, { declaredEntries: 4 }), 2048 * KB)).toEqual(refused("damaged"));
+  });
+
+  it("refuses bytes before the archive, which the parser would skip by shifting every offset", () => {
+    const sound = [{ name: "a.xml", data: Buffer.from("<a/>") }];
+    expect(check(zip(sound, { prepend: Buffer.alloc(64) }), KB)).toEqual(refused("damaged"));
+    expect(check(zip(sound, { prepend: Buffer.alloc(64), shiftOffsets: true }), KB)).toEqual(refused("damaged"));
+    // The directory must end exactly where the end record starts, and the comment end the file.
+    const archive = zip(sound, { comment: Buffer.from("saved by a tool") });
+    expect(check(archive, KB).ok).toBe(true);
+    expect(check(Buffer.concat([archive, Buffer.from("trailing")]), KB)).toEqual(refused("damaged"));
+  });
+
+  it("refuses names that resolve to the same entry for the parser", () => {
+    const entry = (name: string) => ({ name, data: Buffer.from("<a/>") });
+    expect(check(zip([entry("xl/a.xml"), entry("xl/b.xml")]), KB).ok).toBe(true);
+    for (const twin of ["xl/a.xml", "xl/./a.xml", "/xl/a.xml", "xl//a.xml", "xl/sub/../a.xml"]) {
+      expect(check(zip([entry("xl/a.xml"), entry(twin)]), KB)).toEqual(refused("damaged"));
+    }
+    // JSZip takes the name from the local header, so that is the one compared.
+    expect(check(zip([entry("xl/a.xml"), { ...entry("xl/b.xml"), localName: "xl/a.xml" }]), KB)).toEqual(refused("damaged"));
+    // A name that isn't UTF-8 could decode to anything.
+    const invalid = zip([entry("xl/a.xml")]);
+    invalid[30] = 0xff;
+    expect(check(invalid, KB)).toEqual(refused("damaged"));
+  });
+
+  it("refuses entries that share data", () => {
+    const overlapping = zip([{ name: "a.xml", data: Buffer.alloc(10 * KB) }], { repeatFirst: 9 });
+    expect(check(overlapping, 1024 * KB)).toEqual(refused("damaged"));
+  });
+
+  it("hands the parser a clean archive of exactly the entries it measured", () => {
+    const archive = archiveOf(
+      check(zip([{ name: "./xl/a.xml", data: Buffer.from("<a/>") }, { name: "xl/b.xml", data: Buffer.from("<b/>"), method: 0 }], { comment: Buffer.from("note") }), KB),
+    );
+    expect(entryNames(archive)).toEqual(["xl/a.xml", "xl/b.xml"]);
+    // Nothing after the end record: no comment.
+    expect(archive.readUInt16LE(archive.length - 2)).toBe(0);
+    // Checking the clean copy again gives it back unchanged.
+    expect(archiveOf(check(archive, KB))).toEqual(archive);
+  });
+
+  it("caps each XML part and the markup the parser turns into objects", () => {
+    const sheet = { name: "xl/worksheets/sheet1.xml", data: Buffer.from("<row/>".repeat(1000)) };
+    const image = { name: "media/image1.png", data: Buffer.alloc(8 * KB, 0x3c) };
+    expect(check(zip([sheet, image]), 64 * KB, { partBytes: 6000, markup: 1000 }).ok).toBe(true);
+    expect(check(zip([sheet]), 64 * KB, { partBytes: 5999 })).toEqual(refused("part_too_large"));
+    expect(check(zip([sheet]), 64 * KB, { markup: 999 })).toEqual(refused("too_complex"));
+    // The total still counts media, and the budget binds before the part limit when it is smaller.
+    expect(check(zip([sheet, image]), 10 * KB, { partBytes: 6000 })).toEqual(refused("too_large"));
+    expect(check(zip([sheet]), 5 * KB, { partBytes: 6000 })).toEqual(refused("too_large"));
+  });
+
+  it("drops the parts a parser never reads when it says so, and passes the rewritten parts on", () => {
+    const rules: PartRules = {
+      isXml: (name) => name.endsWith(".xml"),
+      keepOtherParts: false,
+      rewrite: (_name, content) => (content.includes("<secret") ? Buffer.from("<public/>") : content),
+    };
+    const archive = archiveOf(
+      check(zip([{ name: "a.xml", data: Buffer.from("<secret/>") }, { name: "image.png", data: Buffer.alloc(KB) }]), 4 * KB, {}, rules),
+    );
+    expect(entryNames(archive)).toEqual(["a.xml"]);
+    expect(archive.includes("<public/>")).toBe(true);
+    expect(archive.includes("<secret")).toBe(false);
   });
 
   it("refuses archives with more entries than any Office file has", () => {
-    const many = zip([{ name: "a.xml", data: Buffer.from("x"), method: 0 }], MAX_ENTRIES);
-    expect(checkContainer(many, 1024 * KB)).toEqual({ ok: false, problem: "too_large" });
+    const many = zip([{ name: "a.xml", data: Buffer.from("x"), method: 0 }], { repeatFirst: MAX_ENTRIES });
+    expect(check(many, 1024 * KB)).toEqual(refused("too_large"));
   });
 
   it("recognises password-protected and older Office files", () => {
-    expect(checkContainer(ole("EncryptedPackage"), 1024 * KB)).toEqual({ ok: false, problem: "password_protected" });
-    expect(checkContainer(ole("Workbook"), 1024 * KB)).toEqual({ ok: false, problem: "legacy_format" });
-    expect(checkContainer(zip([{ name: "a.xml", data: Buffer.from("x"), flags: 0x1 }]), 1024 * KB)).toEqual({
-      ok: false,
-      problem: "password_protected",
-    });
+    expect(check(ole("EncryptedPackage"), 1024 * KB)).toEqual(refused("password_protected"));
+    expect(check(ole("Workbook"), 1024 * KB)).toEqual(refused("legacy_format"));
+    expect(check(zip([{ name: "a.xml", data: Buffer.from("x"), flags: 0x1 }]), 1024 * KB)).toEqual(refused("password_protected"));
   });
 
-  it("refuses compression methods the parsers can't open", () => {
-    expect(checkContainer(zip([{ name: "a.xml", data: Buffer.from("x"), method: 12 }]), 1024 * KB)).toEqual({
-      ok: false,
-      problem: "unsupported",
-    });
+  it("refuses compression methods the parsers can't open and ZIP64 archives", () => {
+    expect(check(zip([{ name: "a.xml", data: Buffer.from("x"), method: 12 }]), 1024 * KB)).toEqual(refused("unsupported"));
+    const zip64 = zip([{ name: "a.xml", data: Buffer.from("x") }]);
+    zip64.writeUInt32LE(0xffffffff, zip64.length - 6);
+    expect(check(zip64, 1024 * KB)).toEqual(refused("unsupported"));
   });
 
   it("calls anything else that isn't a sound archive damaged", () => {
     const sound = zip([{ name: "a.xml", data: Buffer.from("<a/>") }]);
-    expect(checkContainer(sound, KB)).toEqual({ ok: true });
-    expect(checkContainer(Buffer.from("not a zip"), KB)).toEqual({ ok: false, problem: "damaged" });
-    expect(checkContainer(Buffer.alloc(0), KB)).toEqual({ ok: false, problem: "damaged" });
+    expect(check(sound, KB).ok).toBe(true);
+    expect(check(Buffer.from("not a zip"), KB)).toEqual(refused("damaged"));
+    expect(check(Buffer.alloc(0), KB)).toEqual(refused("damaged"));
     // The directory points past the data it describes.
-    expect(checkContainer(Buffer.concat([sound.subarray(0, 20), sound.subarray(sound.length - 70)]), KB)).toEqual({
-      ok: false,
-      problem: "damaged",
-    });
+    expect(check(Buffer.concat([sound.subarray(0, 20), sound.subarray(sound.length - 70)]), KB)).toEqual(refused("damaged"));
     // Stored as deflated, but the bytes aren't a deflate stream.
     const garbage = zip([{ name: "a.xml", data: Buffer.from([0xff, 0xff, 0xff, 0xff]), method: 0 }]);
     garbage.writeUInt16LE(8, 8);
     garbage.writeUInt16LE(8, garbage.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 10);
-    expect(checkContainer(garbage, KB)).toEqual({ ok: false, problem: "damaged" });
+    expect(check(garbage, KB)).toEqual(refused("damaged"));
   });
 });

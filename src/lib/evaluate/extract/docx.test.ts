@@ -1,9 +1,15 @@
-import { Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun } from "docx";
+import { Document, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextRun } from "docx";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { DOCUMENT_LIMITS } from "./docx";
-import { extractOfficeFile, notReadReason } from "./index";
+import { OFFICE_LIMITS } from "./limits";
+import { parseOfficeFile } from "./parse";
+import { notReadReason } from "./reasons";
+import { docxFile } from "./test-zip";
 import type { Extraction } from "./types";
+
+/** A 1×1 PNG. */
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 function docx(children: (Paragraph | Table)[]): Promise<Buffer> {
   return Packer.toBuffer(new Document({ sections: [{ children }] }));
@@ -26,7 +32,7 @@ describe("Word reader", () => {
       new Table({ rows: [new TableRow({ children: [cell("Use of funds"), cell("Share")] }), new TableRow({ children: [cell("Product"), cell("40%")] })] }),
     ]);
 
-    const result = read(await extractOfficeFile("docx", bytes));
+    const result = read(await parseOfficeFile("docx", bytes));
     expect(result.blocks).toEqual([
       { text: "Business plan", anchor: { kind: "paragraph", paragraph: 1 } },
       { text: "We sell to 40 clinics.", anchor: { kind: "paragraph", paragraph: 2 } },
@@ -48,7 +54,7 @@ describe("Word reader", () => {
       ...Array.from({ length: count }, () => new Paragraph(paragraph)),
     ]);
 
-    const result = read(await extractOfficeFile("docx", bytes));
+    const result = read(await parseOfficeFile("docx", bytes));
     expect(result.blocks[0]?.text).toBe(`${"w".repeat(DOCUMENT_LIMITS.charsPerParagraph)}…`);
     const total = result.blocks.reduce((n, b) => n + b.text.length, 0);
     expect(total).toBeLessThanOrEqual(DOCUMENT_LIMITS.charsPerDocument);
@@ -58,15 +64,41 @@ describe("Word reader", () => {
     expect(result.context).toContain(`Left out: Paragraphs 291 to ${count + 1}`);
   });
 
+  it("reads the text of a document with images, which never reach the parser", async () => {
+    const bytes = await docx([
+      new Paragraph("Our clinic network"),
+      new Paragraph({ children: [new ImageRun({ type: "png", data: PIXEL, transformation: { width: 10, height: 10 } })] }),
+      new Paragraph("Map above"),
+    ]);
+    expect(read(await parseOfficeFile("docx", bytes)).blocks.map((b) => b.text)).toEqual(["Our clinic network", "Map above"]);
+  });
+
+  it("refuses a document whose markup would exhaust the parser, before parsing it", async () => {
+    // About 16 million empty paragraphs once made the parser's DOM run out of memory; this is just past the cap.
+    const bytes = docxFile("<w:p/>".repeat(OFFICE_LIMITS.docx.markup));
+    expect(bytes.length).toBeLessThan(16 * 1024);
+    expect(await parseOfficeFile("docx", bytes)).toEqual({ readable: false, reason: notReadReason("docx", "too_complex") });
+  });
+
+  it("keeps the parser to XML parts, even when the relationships point it elsewhere", async () => {
+    // Parts that aren't XML by name aren't capped or counted, so the parser must never open one.
+    const body = "<w:p><w:r><w:t>Hidden</w:t></w:r></w:p>";
+    expect(read(await parseOfficeFile("docx", docxFile(body, "word/body.xml"))).blocks.map((b) => b.text)).toEqual(["Hidden"]);
+    expect(await parseOfficeFile("docx", docxFile(body, "word/media/image1.png"))).toMatchObject({
+      readable: false,
+      reason: notReadReason("docx", "damaged"),
+    });
+  });
+
   it("says so when the document has no text", async () => {
     const bytes = await docx([new Paragraph(""), new Paragraph("   ")]);
-    expect(await extractOfficeFile("docx", bytes)).toEqual({ readable: false, reason: "The document has no text." });
+    expect(await parseOfficeFile("docx", bytes)).toEqual({ readable: false, reason: "The document has no text." });
   });
 
   it("turns a file that isn't a Word document into a reason, keeping the parser's error", async () => {
     const workbook = new ExcelJS.Workbook();
     workbook.addWorksheet("P&L").addRow(["Revenue", 985]);
-    const result = await extractOfficeFile("docx", Buffer.from(await workbook.xlsx.writeBuffer()));
+    const result = await parseOfficeFile("docx", Buffer.from(await workbook.xlsx.writeBuffer()));
     expect(result).toMatchObject({ readable: false, reason: notReadReason("docx", "damaged") });
     expect(result.readable === false && result.cause instanceof Error).toBe(true);
   });
