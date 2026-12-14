@@ -1,5 +1,12 @@
 import "server-only";
 import Stripe from "stripe";
+import { capturedPayment, isPremiumCheckout, parsePremiumPayment } from "@/lib/evaluate/premium-checkout";
+import {
+  applyPremiumPayment,
+  recordPremiumPaymentFailure,
+  refundUnappliedPayment,
+  type PaymentOutcome,
+} from "@/lib/evaluate/premium-payment";
 import { applyStripeSubscription, type SyncResult } from "./subscriptions";
 
 type SubscriptionRef = { subscriptionId: string; workspaceId: string | null };
@@ -27,7 +34,35 @@ function subscriptionRef(event: Stripe.Event): SubscriptionRef | null {
   }
 }
 
-export type WebhookOutcome = SyncResult | "ignored" | "subscription_missing";
+export type WebhookOutcome =
+  | SyncResult
+  | PaymentOutcome
+  | "ignored"
+  | "subscription_missing"
+  | "payment_pending"
+  | "payment_failed"
+  | "invalid_payment";
+
+type PaymentCheckoutEvent = Stripe.CheckoutSessionCompletedEvent | Stripe.CheckoutSessionAsyncPaymentSucceededEvent;
+
+/**
+ * A one-off Checkout payment: completed, or settled later for a delayed payment method.
+ * Only Premium evaluation orders are sold this way. The session is re-read from Stripe,
+ * like subscriptions, so a replay sees its current state; an unpaid session waits. Money
+ * captured that can't be applied to its order is audited and refunded, never just logged.
+ */
+async function handlePaymentCheckout(stripe: Stripe, event: PaymentCheckoutEvent): Promise<WebhookOutcome> {
+  if (!isPremiumCheckout(event.data.object)) return "ignored";
+  const session = await stripe.checkout.sessions.retrieve(event.data.object.id);
+  if (session.payment_status !== "paid") return "payment_pending";
+  const source = { eventId: event.id, eventType: event.type };
+  const payment = parsePremiumPayment(session);
+  const outcome = payment ? await applyPremiumPayment(payment, { ...source, paidAt: new Date(event.created * 1000) }) : "invalid_payment";
+  if (outcome === "order_missing" || outcome === "amount_mismatch" || outcome === "invalid_payment") {
+    await refundUnappliedPayment(capturedPayment(session), outcome, source);
+  }
+  return outcome;
+}
 
 /**
  * Handles one verified Stripe event. The subscription is re-read from Stripe rather than
@@ -35,6 +70,17 @@ export type WebhookOutcome = SyncResult | "ignored" | "subscription_missing";
  * Stripe's current state.
  */
 export async function handleStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<WebhookOutcome> {
+  if (
+    (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
+    event.data.object.mode === "payment"
+  ) {
+    return handlePaymentCheckout(stripe, event);
+  }
+  if (event.type === "checkout.session.async_payment_failed" && event.data.object.mode === "payment") {
+    // The order stays unpaid, so the founder can pay again from its page.
+    if (!isPremiumCheckout(event.data.object)) return "ignored";
+    return recordPremiumPaymentFailure(capturedPayment(event.data.object), { eventId: event.id, eventType: event.type });
+  }
   const ref = subscriptionRef(event);
   if (!ref) return "ignored";
 

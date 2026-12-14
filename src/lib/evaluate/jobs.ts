@@ -6,7 +6,7 @@ import { jobs } from "@/db/schema";
 import { afterEvaluationDraft } from "@/lib/intake/scoring";
 import type { JobPayload, JobRegistry } from "@/lib/jobs/queue";
 import { draftJobKey, EVALUATION_DRAFT_JOB } from "./draft-job";
-import { draftEvaluation, EvaluationDraftFailed, failDraftAfterRetries } from "./pipeline";
+import { draftEvaluation, DraftNotNeeded, EvaluationDraftFailed, failDraftAfterRetries } from "./pipeline";
 
 const draftPayload = z.object({ orderId: z.uuid() });
 /** A draft can outlast the queue's 5-minute claim, so the running job renews it every minute. */
@@ -41,6 +41,8 @@ async function runDraft(payload: JobPayload): Promise<void> {
   try {
     await draftEvaluation(orderId);
   } catch (error) {
+    // Withdrawn, or a Premium order not paid yet: there is nothing to draft.
+    if (error instanceof DraftNotNeeded) return;
     // The order already says why it failed; running again would fail the same way.
     if (error instanceof EvaluationDraftFailed) {
       await afterEvaluationDraft(orderId);

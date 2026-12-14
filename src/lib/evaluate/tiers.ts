@@ -7,13 +7,22 @@ import type { evaluationOrders } from "@/db/schema";
 export type EvaluationTier = (typeof evaluationOrders.$inferSelect)["tier"];
 export type OrderState = (typeof evaluationOrders.$inferSelect)["state"];
 
-/** Tiers a founder can order from the workspace. Premium is ordered and paid separately. */
+/** Tiers a founder orders without paying: Snapshot is free, Pro comes with Founder Pro. */
 export const FOUNDER_TIERS = ["snapshot", "pro"] as const satisfies readonly EvaluationTier[];
 export type FounderTier = (typeof FOUNDER_TIERS)[number];
 
 export function isFounderTier(value: string | undefined): value is FounderTier {
   return value !== undefined && (FOUNDER_TIERS as readonly string[]).includes(value);
 }
+
+/** Every tier on the New evaluation page; Premium is bought per order, by card, on any plan. */
+export const ORDERABLE_TIERS = [...FOUNDER_TIERS, "premium"] as const satisfies readonly EvaluationTier[];
+
+export function isOrderableTier(value: string | undefined): value is EvaluationTier {
+  return value !== undefined && (ORDERABLE_TIERS as readonly string[]).includes(value);
+}
+
+export const PAYMENTS_NOT_READY = "Card payments aren’t set up yet, so Premium can’t be ordered. Snapshot and Pro work as usual.";
 
 export const TIER_LABEL: Record<EvaluationTier, string> = { snapshot: "Snapshot", pro: "Pro", premium: "Premium" };
 

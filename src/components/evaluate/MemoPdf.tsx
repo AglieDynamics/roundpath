@@ -1,6 +1,7 @@
 import { Document, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import type { ReleasedReview } from "@/lib/evaluate/premium";
 import type { EvaluationView } from "@/lib/evaluate/view";
-import { date, integer } from "@/lib/format";
+import { date, dateTime, integer } from "@/lib/format";
 
 /*
  * The IC memo as a PDF. Uses the PDF standard fonts (Helvetica), so text outside the
@@ -29,10 +30,60 @@ const styles = StyleSheet.create({
   bullet: { width: 10 },
   lineText: { flexGrow: 1, flexShrink: 1 },
   disclaimer: { marginTop: 18, paddingTop: 8, borderTopWidth: 1, borderTopColor: LINE, fontSize: 8.5, color: MUTE },
+  quote: { marginTop: 4, marginBottom: 4, paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: BLUE },
+  signature: { flexDirection: "row", marginBottom: 3 },
+  signatureGate: { width: 28, fontWeight: "bold" },
+  signatureName: { flexGrow: 1, flexShrink: 1 },
+  signatureDate: { color: MUTE },
+  muted: { color: MUTE },
   footer: { position: "absolute", left: 40, right: 40, bottom: 24, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTE },
 });
 
-function MemoDocument({ view }: { view: EvaluationView }) {
+/** The signed review of a released Premium report: verdict, signatures, score changes. */
+function ReviewSection({ review, view }: { review: ReleasedReview; view: EvaluationView }) {
+  const overrides = view.detail?.overrides ?? [];
+  return (
+    <>
+      <View style={styles.section}>
+        <Text style={styles.h2} minPresenceAhead={36}>
+          Signed review
+        </Text>
+        {review.verdictLabel ? <Text style={styles.recommendation}>Partner’s verdict: {review.verdictLabel}</Text> : null}
+        {review.recommendation ? (
+          <View style={styles.quote}>
+            <Text>{review.recommendation}</Text>
+          </View>
+        ) : null}
+        {review.signatures.map((sig) => (
+          <View key={sig.gate} style={styles.signature} wrap={false}>
+            <Text style={styles.signatureGate}>{sig.gate}</Text>
+            <Text style={styles.signatureName}>
+              {sig.signerName}, {sig.roleLabel.toLowerCase()} ({sig.name})
+            </Text>
+            <Text style={styles.signatureDate}>Signed {dateTime(sig.signedAt)}</Text>
+          </View>
+        ))}
+        <Text style={styles.muted}>Released {dateTime(review.releasedAt)}.</Text>
+      </View>
+      <View style={styles.section}>
+        <Text style={styles.h2} minPresenceAhead={36}>
+          Score changes by reviewers
+        </Text>
+        {overrides.length === 0 ? <Text style={styles.muted}>No reviewer changed a score from the AI draft.</Text> : null}
+        {overrides.map((o) => (
+          <View key={`${o.dimension}-${o.criterionId}-${o.at.getTime()}`} style={styles.line} wrap={false}>
+            <Text style={styles.bullet}>-</Text>
+            <Text style={styles.lineText}>
+              {o.criterionId} {o.criterionName}: {o.from} to {o.to} ({o.gate}, {date(o.at)}). {o.reason}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </>
+  );
+}
+
+function MemoDocument({ view, review }: { view: EvaluationView; review: ReleasedReview | null }) {
   return (
     <Document title={view.memo.title} author="RoundPath" creator="RoundPath" language="en-GB">
       <Page size="A4" style={styles.page}>
@@ -55,6 +106,8 @@ function MemoDocument({ view }: { view: EvaluationView }) {
           </View>
         </View>
 
+        {review ? <ReviewSection review={review} view={view} /> : null}
+
         {view.memo.sections.map((section) => (
           <View key={section.heading} style={styles.section}>
             <Text style={styles.h2} minPresenceAhead={36}>
@@ -75,7 +128,7 @@ function MemoDocument({ view }: { view: EvaluationView }) {
   );
 }
 
-/** Renders the IC memo of an evaluation view to PDF bytes. */
-export function renderMemoPdf(view: EvaluationView): Promise<Buffer> {
-  return renderToBuffer(<MemoDocument view={view} />);
+/** Renders the IC memo of an evaluation view to PDF bytes, with the signed review of a released Premium report. */
+export function renderMemoPdf(view: EvaluationView, review: ReleasedReview | null = null): Promise<Buffer> {
+  return renderToBuffer(<MemoDocument view={view} review={review} />);
 }

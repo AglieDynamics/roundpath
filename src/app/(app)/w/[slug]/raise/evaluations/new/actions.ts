@@ -3,20 +3,25 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDb, type Tx } from "@/db";
 import { evaluationOrders, files, orderFiles } from "@/db/schema";
 import { fail, ok, toActionError, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { recordAudit } from "@/lib/audit";
+import { getStripe, paymentsReady } from "@/lib/billing/stripe";
 import { isTransientApiError } from "@/lib/evaluate/claude";
 import { INPUT_STAGES } from "@/lib/evaluate/engine";
 import { COMPANY_MAX, evaluationInputsSchema } from "@/lib/evaluate/inputs";
 import { enqueueEvaluationDraft } from "@/lib/evaluate/draft-job";
 import { ORDER_FILE_ROLES, PDF } from "@/lib/evaluate/material";
 import type { ExtractedFigures } from "@/lib/evaluate/model-output";
-import { includedProOrdersThisMonth } from "@/lib/evaluate/orders";
+import { includedProOrdersThisMonth, type OrderRow } from "@/lib/evaluate/orders";
 import { READ_BUSY, readFiguresForFounder, readerFailureReason } from "@/lib/evaluate/pipeline";
-import { FOUNDER_TIERS, PRO_INCLUDED_PER_MONTH, type FounderTier } from "@/lib/evaluate/tiers";
+import { premiumPriceCents, rereviewMismatch } from "@/lib/evaluate/premium";
+import { rereviewFor } from "@/lib/evaluate/premium-orders";
+import { checkoutForOrder } from "@/lib/evaluate/premium-payment";
+import { FOUNDER_TIERS, PAYMENTS_NOT_READY, PRO_INCLUDED_PER_MONTH, type FounderTier } from "@/lib/evaluate/tiers";
 import { beginUpload, finishUpload, UPLOAD_RULES } from "@/lib/files";
+import { checkRereview, promisedAtFor } from "@/lib/review/rules";
 import { AuthorizationError, authorizeWorkspace, type WorkspaceContext } from "@/lib/session";
 
 const RULE = UPLOAD_RULES.order_input;
@@ -136,15 +141,38 @@ export async function readFiguresAction(slug: string, input: z.input<typeof read
 
 // ---------- order ----------
 
+const orderMaterialSchema = materialSchema.refine((list) => list.some((f) => f.role === "deck"), "Add your deck as a PDF");
+
 const orderSchema = z.object({
   tier: z.enum(FOUNDER_TIERS),
   inputs: evaluationInputsSchema,
-  files: materialSchema.refine((list) => list.some((f) => f.role === "deck"), "Add your deck as a PDF"),
+  files: orderMaterialSchema,
 });
 
 /** Field errors keyed as the form names them ("plan.revenue.0", not "inputs.plan.revenue.0"). */
 function formFieldErrors(error: z.ZodError): Record<string, string> {
   return Object.fromEntries(Object.entries(zodFieldErrors(error)).map(([key, message]) => [key.replace(/^inputs\./, ""), message]));
+}
+
+type Material = z.output<typeof materialSchema>;
+
+/** The order's files are this workspace's finished material uploads, with the deck as a PDF. Null when they are. */
+async function materialProblem(workspaceId: string, material: Material): Promise<ReturnType<typeof fail> | null> {
+  const fileIds = [...new Set(material.map((m) => m.fileId))];
+  const rows = await getDb()
+    .select({ id: files.id, contentType: files.contentType })
+    .from(files)
+    .where(and(inArray(files.id, fileIds), eq(files.workspaceId, workspaceId), eq(files.purpose, "order_input"), eq(files.status, "ready")));
+  if (rows.length !== fileIds.length) return fail("Some uploads didn’t finish. Remove them and upload again.", { files: "Upload again" });
+  const types = new Map(rows.map((r) => [r.id, r.contentType]));
+  if (material.some((m) => m.role === "deck" && types.get(m.fileId) !== PDF)) {
+    return fail("Upload the deck as a PDF.", { files: "Upload the deck as a PDF" });
+  }
+  return null;
+}
+
+async function attachMaterial(tx: Tx, orderId: string, material: Material): Promise<void> {
+  await tx.insert(orderFiles).values([...new Map(material.map((m) => [m.fileId, m])).values()].map((m) => ({ orderId, fileId: m.fileId, role: m.role })));
 }
 
 /**
@@ -163,20 +191,10 @@ export async function createEvaluationOrderAction(
     if (!parsed.success) return fail("Check the highlighted fields.", formFieldErrors(parsed.error));
     const { inputs, files: material } = parsed.data;
     const workspaceId = ctx.workspace.id;
-    const db = getDb();
+    const problem = await materialProblem(workspaceId, material);
+    if (problem) return problem;
 
-    const fileIds = [...new Set(material.map((m) => m.fileId))];
-    const rows = await db
-      .select({ id: files.id, contentType: files.contentType })
-      .from(files)
-      .where(and(inArray(files.id, fileIds), eq(files.workspaceId, workspaceId), eq(files.purpose, "order_input"), eq(files.status, "ready")));
-    if (rows.length !== fileIds.length) return fail("Some uploads didn’t finish. Remove them and upload again.", { files: "Upload again" });
-    const types = new Map(rows.map((r) => [r.id, r.contentType]));
-    if (material.some((m) => m.role === "deck" && types.get(m.fileId) !== PDF)) {
-      return fail("Upload the deck as a PDF.", { files: "Upload the deck as a PDF" });
-    }
-
-    const created = await db.transaction(async (tx) => {
+    const created = await getDb().transaction(async (tx) => {
       if (tier.data === "pro") {
         // One Pro order at a time per workspace, so two tabs can't both take the allowance.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`evaluations:pro:${workspaceId}`}, 0))`);
@@ -196,9 +214,7 @@ export async function createEvaluationOrderAction(
           includedInPlan: tier.data === "pro",
         })
         .returning({ id: evaluationOrders.id });
-      await tx.insert(orderFiles).values(
-        [...new Map(material.map((m) => [m.fileId, m])).values()].map((m) => ({ orderId: order!.id, fileId: m.fileId, role: m.role })),
-      );
+      await attachMaterial(tx, order!.id, material);
       await recordAudit(
         {
           workspaceId,
@@ -207,7 +223,7 @@ export async function createEvaluationOrderAction(
           action: "evaluation_order.create",
           targetType: "evaluation_order",
           targetId: order!.id,
-          meta: { tier: tier.data, files: fileIds.length, includedInPlan: tier.data === "pro" },
+          meta: { tier: tier.data, files: material.length, includedInPlan: tier.data === "pro" },
         },
         tx,
       );
@@ -218,6 +234,160 @@ export async function createEvaluationOrderAction(
     await enqueueEvaluationDraft(created.id);
     refresh();
     return ok({ orderId: created.id });
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+// ---------- Premium ----------
+
+const premiumSchema = z.object({ inputs: evaluationInputsSchema, files: orderMaterialSchema });
+
+/**
+ * Orders a Premium evaluation: creates the unpaid order with its files at the stage's price
+ * and opens Stripe Checkout for it. The AI draft waits for the payment, which only the
+ * signed webhook confirms. When Checkout can't be opened the order stays unpaid and the
+ * founder pays from its page.
+ */
+export async function createPremiumOrderAction(
+  slug: string,
+  input: z.input<typeof premiumSchema>,
+): Promise<ActionResult<{ orderId: string; checkoutUrl: string | null }>> {
+  try {
+    const ctx = await authorizeOrdering(slug);
+    const stripe = getStripe();
+    if (!stripe || !paymentsReady()) return fail(PAYMENTS_NOT_READY);
+    const parsed = premiumSchema.safeParse(input);
+    if (!parsed.success) return fail("Check the highlighted fields.", formFieldErrors(parsed.error));
+    const { inputs, files: material } = parsed.data;
+    const workspaceId = ctx.workspace.id;
+    const problem = await materialProblem(workspaceId, material);
+    if (problem) return problem;
+
+    const priceCents = premiumPriceCents(inputs.stage);
+    const order = await getDb().transaction(async (tx): Promise<OrderRow> => {
+      const [row] = await tx
+        .insert(evaluationOrders)
+        .values({
+          workspaceId,
+          orderedBy: ctx.user.id,
+          source: "founder",
+          tier: "premium",
+          companyName: inputs.company,
+          stage: inputs.stage,
+          inputs,
+          priceCents,
+          currency: "EUR",
+        })
+        .returning();
+      await attachMaterial(tx, row!.id, material);
+      await recordAudit(
+        {
+          workspaceId,
+          actorType: "user",
+          actorId: ctx.user.id,
+          action: "evaluation_order.create",
+          targetType: "evaluation_order",
+          targetId: row!.id,
+          meta: { tier: "premium", files: material.length, priceCents },
+        },
+        tx,
+      );
+      return row!;
+    });
+    refresh();
+
+    let checkoutUrl: string | null = null;
+    try {
+      const checkout = await checkoutForOrder(stripe, { order, workspace: ctx.workspace, email: ctx.user.email });
+      if (checkout.status === "redirect") checkoutUrl = checkout.url;
+    } catch (error) {
+      // The order is saved and unpaid; its page offers "Complete payment" to try again.
+      console.error(`Stripe Checkout for evaluation order ${order.id} couldn't be opened`, error);
+    }
+    return ok({ orderId: order.id, checkoutUrl });
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+const rereviewSchema = z.object({ rereviewOf: z.uuid(), inputs: evaluationInputsSchema, files: orderMaterialSchema });
+
+/**
+ * Requests the free re-review of a released Premium report, with the founder's new
+ * material: no payment, material complete now, the delivery promise from now, draft queued.
+ * One per released order, within 60 days of release. The company and stage come from the
+ * original order; inputs naming another company or stage are refused.
+ */
+export async function createRereviewOrderAction(
+  slug: string,
+  input: z.input<typeof rereviewSchema>,
+): Promise<ActionResult<{ orderId: string }>> {
+  try {
+    const ctx = await authorizeOrdering(slug);
+    const parsed = rereviewSchema.safeParse(input);
+    if (!parsed.success) return fail("Check the highlighted fields.", formFieldErrors(parsed.error));
+    const { rereviewOf, inputs, files: material } = parsed.data;
+    const workspaceId = ctx.workspace.id;
+    const problem = await materialProblem(workspaceId, material);
+    if (problem) return problem;
+
+    const created = await getDb().transaction(async (tx): Promise<{ orderId: string } | { refused: string }> => {
+      // Locks the original order, so two requests can't both take its one re-review.
+      const [original] = await tx
+        .select()
+        .from(evaluationOrders)
+        .where(and(eq(evaluationOrders.id, rereviewOf), eq(evaluationOrders.workspaceId, workspaceId), eq(evaluationOrders.tier, "premium")))
+        .for("update");
+      if (!original) return { refused: "That evaluation was not found." };
+      const now = new Date();
+      const check = checkRereview({
+        releasedAt: original.releasedAt,
+        now,
+        isRereview: original.rereviewOfOrderId !== null,
+        alreadyRequested: (await rereviewFor(original.id, workspaceId, tx)) !== null,
+      });
+      if (!check.ok) return { refused: check.reason };
+      const mismatch = rereviewMismatch(original, inputs);
+      if (mismatch) return { refused: mismatch };
+
+      const [order] = await tx
+        .insert(evaluationOrders)
+        .values({
+          workspaceId,
+          orderedBy: ctx.user.id,
+          source: "founder",
+          tier: "premium",
+          companyName: original.companyName,
+          stage: original.stage,
+          inputs: { ...inputs, company: original.companyName },
+          priceCents: 0,
+          currency: original.currency,
+          rereviewOfOrderId: original.id,
+          materialCompleteAt: now,
+          promisedAt: promisedAtFor(original.stage, now),
+        })
+        .returning({ id: evaluationOrders.id });
+      await attachMaterial(tx, order!.id, material);
+      await recordAudit(
+        {
+          workspaceId,
+          actorType: "user",
+          actorId: ctx.user.id,
+          action: "evaluation_order.rereview",
+          targetType: "evaluation_order",
+          targetId: order!.id,
+          meta: { rereviewOf: original.id, files: material.length },
+        },
+        tx,
+      );
+      return { orderId: order!.id };
+    });
+    if ("refused" in created) return fail(created.refused);
+
+    await enqueueEvaluationDraft(created.orderId);
+    refresh();
+    return ok(created);
   } catch (error) {
     return toActionError(error);
   }

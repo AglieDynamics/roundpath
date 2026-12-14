@@ -58,6 +58,20 @@ export class EvaluationDraftFailed extends Error {
   }
 }
 
+/**
+ * The order doesn't wait for a draft: it was withdrawn, or it is a Premium order whose
+ * material isn't complete (not paid yet). Job handlers stop on it without retrying.
+ */
+export class DraftNotNeeded extends Error {
+  constructor(
+    readonly orderId: string,
+    reason: string,
+  ) {
+    super(`Evaluation order ${orderId} needs no draft: ${reason}`);
+    this.name = "DraftNotNeeded";
+  }
+}
+
 /** Shown when "Read my files" meets a busy or briefly unreachable API. */
 export const READ_BUSY = "The AI reader is busy right now. Try again in a minute, or enter the figures by hand.";
 
@@ -168,6 +182,7 @@ export async function failDraftAfterRetries(orderId: string): Promise<void> {
 async function existingDraft(orderId: string, state: string): Promise<{ evaluationId: string }> {
   const existing = await latestEvaluation(orderId);
   if (existing) return { evaluationId: existing.id };
+  if (state === "withdrawn") throw new DraftNotNeeded(orderId, "it was withdrawn");
   throw new Error(`Evaluation order ${orderId} is ${state} and has no draft; only orders waiting for a draft can be drafted`);
 }
 
@@ -201,6 +216,8 @@ export async function draftEvaluation(orderId: string): Promise<{ evaluationId: 
   // A failed order is retried by moving it back to ordered first; drafting it as it is would fail again.
   if (order.state === "failed") throw new EvaluationDraftFailed(order.id, order.failureReason ?? DRAFT_FAILURE.unusable);
   if (order.state !== "ordered") return existingDraft(orderId, order.state);
+  // Premium material is complete once the order is paid (or a free re-review is submitted).
+  if (order.tier === "premium" && !order.materialCompleteAt) throw new DraftNotNeeded(order.id, "the Premium order isn't paid yet");
 
   const usage: CallUsage[] = [];
   const stage = inputStageFor(order.stage);
@@ -323,8 +340,8 @@ export async function draftEvaluation(orderId: string): Promise<{ evaluationId: 
       return row!;
     });
 
-    // Another run finished this order first: keep its draft.
-    if (!saved) return existingDraft(order.id, "no longer waiting");
+    // Another run finished this order first (keep its draft), or it was withdrawn meanwhile.
+    if (!saved) return existingDraft(order.id, (await loadOrder(order.id))?.state ?? "deleted");
     if (releaseNow) {
       await notifyOrderer(
         order,
@@ -335,7 +352,7 @@ export async function draftEvaluation(orderId: string): Promise<{ evaluationId: 
     }
     return { evaluationId: saved.id };
   } catch (error) {
-    if (error instanceof EvaluationDraftFailed) throw error;
+    if (error instanceof EvaluationDraftFailed || error instanceof DraftNotNeeded) throw error;
     const reason = readerFailureReason(error);
     if (reason === null) throw error;
     console.error(`Evaluation draft for order ${order.id} failed`, error);

@@ -279,11 +279,20 @@ function figureViews(inputs: EvaluationInputs, sources: FigureSources, cite: (id
   return out;
 }
 
+export type ViewOptions = {
+  /** The order is a released Premium report: its review label and memo say it was signed. */
+  signed?: boolean;
+};
+
 /**
  * The scorecard for one stored evaluation, with reviewer overrides applied on top.
  * Throws when the stored scorecard does not match the expected shape.
  */
-export function toEvaluationView(evaluation: EvaluationRow, overrides: readonly ScoreOverrideRow[]): EvaluationView {
+export function toEvaluationView(
+  evaluation: EvaluationRow,
+  overrides: readonly ScoreOverrideRow[],
+  options: ViewOptions = {},
+): EvaluationView {
   const parsed = storedScorecardSchema.safeParse(evaluation.scorecard);
   if (!parsed.success) throw new Error(`Evaluation ${evaluation.id} has a scorecard this version can't read: ${parsed.error.message}`);
   const stored = parsed.data;
@@ -313,6 +322,7 @@ export function toEvaluationView(evaluation: EvaluationRow, overrides: readonly 
     unstable: stored.unstableDimensions,
     inputsOrigin: stored.inputsOrigin,
     overridesApplied: applied.length,
+    signed: options.signed,
   });
 
   const unread = evaluation.claims.filter(isUnreadEntry).map((c) => ({
@@ -403,7 +413,7 @@ export function toEvaluationView(evaluation: EvaluationRow, overrides: readonly 
     model: evaluation.model,
     tier,
     tierLabel: TIER_LABEL[tier],
-    reviewLabel: reviewLabel(tier),
+    reviewLabel: reviewLabel(tier, options.signed),
     company: inputs.company,
     stage: inputs.stage,
     stageLabel: COMPANY_STAGE_LABEL[inputs.stage],

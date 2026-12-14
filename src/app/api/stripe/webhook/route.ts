@@ -4,13 +4,25 @@ import { getStripe } from "@/lib/billing/stripe";
 import { handleStripeEvent, type WebhookOutcome } from "@/lib/billing/webhook";
 import { env } from "@/lib/env";
 
-/** Outcomes where a real subscription event couldn't be matched to our data. */
-const NOT_APPLIED: ReadonlySet<WebhookOutcome> = new Set(["unknown_price", "unknown_workspace", "subscription_missing"]);
+/**
+ * Outcomes where a real event couldn't be matched to our data, or needs a person to look at
+ * it. Premium money among them is already audited and queued for a full refund; the log only
+ * flags it.
+ */
+const NOT_APPLIED: ReadonlySet<WebhookOutcome> = new Set([
+  "unknown_price",
+  "unknown_workspace",
+  "subscription_missing",
+  "order_missing",
+  "amount_mismatch",
+  "invalid_payment",
+]);
 
 /**
  * Stripe webhook endpoint. Verifies the signature against the raw body, then syncs the
- * subscription the event is about. Answers 400 for a bad signature and 500 when processing
- * fails, so Stripe retries; anything else is acknowledged with 200.
+ * subscription the event is about, or records a Premium evaluation payment. Answers 400
+ * for a bad signature and 500 when processing fails, so Stripe retries; anything else is
+ * acknowledged with 200.
  */
 export async function POST(request: Request) {
   const stripe = getStripe();

@@ -38,13 +38,16 @@ export type MemoInput = {
   inputsOrigin: "founder" | "material";
   /** Reviewer score overrides applied on top of the AI draft. */
   overridesApplied: number;
+  /** A Premium report whose six review gates are signed and released. */
+  signed?: boolean;
 };
 
 export type MemoSection = { heading: string; lines: string[] };
 export type MemoDocument = { title: string; subtitle: string; sections: MemoSection[]; disclaimer: string };
 
-export function reviewLabel(tier: EvaluationTier): string {
-  return tier === "premium" ? "AI draft for human review" : "AI only, not reviewed by a person";
+export function reviewLabel(tier: EvaluationTier, signed = false): string {
+  if (tier !== "premium") return "AI only, not reviewed by a person";
+  return signed ? "Checked and signed by named reviewers through six gates" : "AI draft for human review";
 }
 
 export function runwayText(runway: Runway): string {
@@ -121,7 +124,7 @@ export function composeMemo(input: MemoInput): MemoDocument {
   const claimsById = new Map(input.claims.map((c) => [c.id, c]));
   const stage = COMPANY_STAGE_LABEL[result.stage];
   const title = `IC memo: ${input.company}`;
-  const subtitle = `${stage} · ${TIER_LABEL[input.tier]} · ${reviewLabel(input.tier)}`;
+  const subtitle = `${stage} · ${TIER_LABEL[input.tier]} · ${reviewLabel(input.tier, input.signed)}`;
   const unread = input.claims.filter(isUnreadEntry).map((c) => `${c.fileName}: ${c.claim.replace(/^Not read: /, "")}`);
   const unreadSection: MemoSection[] = unread.length > 0 ? [{ heading: "Material not read", lines: unread }] : [];
 

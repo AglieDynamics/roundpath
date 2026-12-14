@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Pill, type Tone } from "@/components/ui/Layout";
 import ui from "@/components/ui/ui.module.css";
 import type { OrderSummary } from "@/lib/evaluate/orders";
+import { awaitingPayment } from "@/lib/evaluate/premium";
 import { ORDER_STATE_LABEL, TIER_LABEL, type OrderState } from "@/lib/evaluate/tiers";
 import { DASH, date } from "@/lib/format";
 
@@ -39,7 +40,7 @@ export function OrdersTable({ slug, orders }: { slug: string; orders: OrderSumma
               </td>
               <td>{TIER_LABEL[o.tier]}</td>
               <td>
-                <Pill tone={STATE_TONE[o.state]}>{ORDER_STATE_LABEL[o.state]}</Pill>
+                {awaitingPayment(o) ? <Pill tone="warn">Waiting for payment</Pill> : <Pill tone={STATE_TONE[o.state]}>{ORDER_STATE_LABEL[o.state]}</Pill>}
               </td>
               <td className="num">{date(o.createdAt)}</td>
               <td className="num">{o.releasedAt ? date(o.releasedAt) : DASH}</td>

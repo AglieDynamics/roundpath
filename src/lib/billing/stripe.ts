@@ -17,6 +17,20 @@ export function stripeConnected(): boolean {
   return Boolean(env.STRIPE_SECRET_KEY);
 }
 
+/**
+ * Whether one-off card payments (Premium evaluations) can be taken: Checkout needs the
+ * secret key, and only the signed webhook confirms a payment, so it needs its secret too.
+ */
+export function paymentsReady(): boolean {
+  return Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
+}
+
+/** Whether Stripe Tax is active on the account, so Checkout can add VAT to a one-off payment. */
+export async function stripeTaxActive(stripe: Stripe): Promise<boolean> {
+  const settings = await stripe.tax.settings.retrieve();
+  return settings.status === "active";
+}
+
 /** The Stripe client, or null while STRIPE_SECRET_KEY isn't set (billing not connected). */
 export function getStripe(): Stripe | null {
   const key = env.STRIPE_SECRET_KEY;

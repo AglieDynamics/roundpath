@@ -6,13 +6,16 @@ import { currentRound } from "@/lib/raise/add-investors";
 import { isCurrency, type EvaluationPrefill } from "./figures-form";
 import { inputStageFor } from "./inputs";
 import { calendarMonth, STATES_OUTSIDE_ALLOWANCE } from "./tiers";
-import { toEvaluationView, type EvaluationRow, type EvaluationView } from "./view";
+import { toEvaluationView, type EvaluationRow, type EvaluationView, type ViewOptions } from "./view";
 
 /** Evaluate reads. Every query that starts from a workspace is scoped to it. */
 
 export type OrderRow = typeof evaluationOrders.$inferSelect;
 
-export type OrderSummary = Pick<OrderRow, "id" | "tier" | "state" | "source" | "companyName" | "createdAt" | "releasedAt" | "failureReason">;
+export type OrderSummary = Pick<
+  OrderRow,
+  "id" | "tier" | "state" | "source" | "companyName" | "createdAt" | "releasedAt" | "failureReason" | "paidAt" | "priceCents"
+>;
 
 export async function listOrders(workspaceId: string): Promise<OrderSummary[]> {
   return getDb()
@@ -25,6 +28,8 @@ export async function listOrders(workspaceId: string): Promise<OrderSummary[]> {
       createdAt: evaluationOrders.createdAt,
       releasedAt: evaluationOrders.releasedAt,
       failureReason: evaluationOrders.failureReason,
+      paidAt: evaluationOrders.paidAt,
+      priceCents: evaluationOrders.priceCents,
     })
     .from(evaluationOrders)
     .where(eq(evaluationOrders.workspaceId, workspaceId))
@@ -90,7 +95,7 @@ export async function firstDraftAt(orderId: string): Promise<Date | null> {
 }
 
 /** The latest evaluation of an order with reviewer overrides applied, or null before the first draft. */
-export async function evaluationViewFor(orderId: string): Promise<EvaluationView | null> {
+export async function evaluationViewFor(orderId: string, options: ViewOptions = {}): Promise<EvaluationView | null> {
   const row = await latestEvaluation(orderId);
   if (!row) return null;
   const overrides = await getDb()
@@ -105,7 +110,7 @@ export async function evaluationViewFor(orderId: string): Promise<EvaluationView
     })
     .from(scoreOverrides)
     .where(eq(scoreOverrides.orderId, orderId));
-  return toEvaluationView(row, overrides);
+  return toEvaluationView(row, overrides, options);
 }
 
 /**

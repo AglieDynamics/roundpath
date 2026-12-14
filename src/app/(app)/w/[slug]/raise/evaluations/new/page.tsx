@@ -1,18 +1,25 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
+import { z } from "zod";
 import { NewEvaluationForm } from "@/components/evaluate/NewEvaluationForm";
+import { PremiumTerms } from "@/components/evaluate/PremiumTerms";
 import { ProPreview } from "@/components/evaluate/ProPreview";
 import { TierChoice } from "@/components/evaluate/TierChoice";
 import { ButtonLink } from "@/components/ui/Button";
 import { PageHeader, Stack } from "@/components/ui/Layout";
 import { ReadOnlyBanner, SoftWall } from "@/components/ui/SoftWall";
 import { Alert, EmptyState, PageSkeleton } from "@/components/ui/States";
+import { paymentsReady } from "@/lib/billing/stripe";
 import { canUse } from "@/lib/entitlements";
-import { evaluationPrefill, includedProOrdersThisMonth } from "@/lib/evaluate/orders";
-import { calendarMonth, isFounderTier, proAllowanceLeft, TIER_LABEL } from "@/lib/evaluate/tiers";
+import { isCurrency, type EvaluationPrefill } from "@/lib/evaluate/figures-form";
+import { inputStageFor } from "@/lib/evaluate/inputs";
+import { evaluationPrefill, getOrder, includedProOrdersThisMonth } from "@/lib/evaluate/orders";
+import { rereviewFor } from "@/lib/evaluate/premium-orders";
+import { calendarMonth, isOrderableTier, PAYMENTS_NOT_READY, proAllowanceLeft, TIER_LABEL } from "@/lib/evaluate/tiers";
 import { date } from "@/lib/format";
-import { hasRole, requireWorkspace } from "@/lib/session";
+import { checkRereview } from "@/lib/review/rules";
+import { hasRole, requireWorkspace, type WorkspaceContext } from "@/lib/session";
 
 export const metadata: Metadata = { title: "New evaluation" };
 
@@ -29,9 +36,11 @@ async function NewEvaluation({
   const { slug } = await params;
   const ctx = await requireWorkspace(slug);
   if (ctx.workspace.kind !== "founder") notFound();
-  const { tier: rawTier } = await searchParams;
+  const { tier: rawTier, rereview: rawRereview } = await searchParams;
   const requested = typeof rawTier === "string" ? rawTier : undefined;
-  const tier = isFounderTier(requested) ? requested : null;
+  const tier = isOrderableTier(requested) ? requested : null;
+  const rereviewOf = tier === "premium" && typeof rawRereview === "string" ? rawRereview : null;
+  if (rereviewOf !== null) return <RereviewStep ctx={ctx} orderId={rereviewOf} />;
   const workspaceId = ctx.workspace.id;
   const now = new Date();
 
@@ -69,6 +78,20 @@ async function NewEvaluation({
         Founder Pro includes one Pro evaluation a month. The next one is available from {date(calendarMonth(now).end)}.
       </EmptyState>
     );
+  } else if (tier === "premium" && !paymentsReady()) {
+    step = (
+      <>
+        <EmptyState title="Card payments aren’t set up yet">{PAYMENTS_NOT_READY}</EmptyState>
+        <PremiumTerms />
+      </>
+    );
+  } else if (tier === "premium") {
+    step = (
+      <>
+        <PremiumTerms />
+        <NewEvaluationForm slug={slug} tier={tier} prefill={prefill} />
+      </>
+    );
   } else if (tier) {
     step = <NewEvaluationForm slug={slug} tier={tier} prefill={prefill} />;
   }
@@ -81,7 +104,58 @@ async function NewEvaluation({
         actions={back}
       />
       <ReadOnlyBanner ctx={ctx} feature="evaluate_pro_monthly" />
-      <TierChoice slug={slug} current={tier} pro={{ unlocked: proUnlocked, left: proLeft }} />
+      <TierChoice slug={slug} current={tier} pro={{ unlocked: proUnlocked, left: proLeft }} premium={{ paymentsReady: paymentsReady() }} />
+      {step}
+    </Stack>
+  );
+}
+
+/**
+ * The free re-review of a released Premium order: new material and figures, starting from
+ * the original order's company and round. Explains why when it isn't available.
+ */
+async function RereviewStep({ ctx, orderId }: { ctx: WorkspaceContext; orderId: string }) {
+  const slug = ctx.workspace.slug;
+  const original = z.uuid().safeParse(orderId).success ? await getOrder(ctx.workspace.id, orderId) : null;
+  if (!original || original.tier !== "premium") notFound();
+  const orderHref = `/w/${slug}/raise/evaluations/${original.id}`;
+  const back = <ButtonLink href={orderHref} variant="secondary">Back to the report</ButtonLink>;
+  const check = checkRereview({
+    releasedAt: original.releasedAt,
+    now: new Date(),
+    isRereview: original.rereviewOfOrderId !== null,
+    alreadyRequested: (await rereviewFor(original.id, ctx.workspace.id)) !== null,
+  });
+  const canOrder = hasRole(ctx, "member") && ctx.access.mode !== "read_only";
+
+  let step: ReactNode;
+  if (!check.ok) {
+    step = <EmptyState title="The free re-review isn’t available" actions={back}>{check.reason}</EmptyState>;
+  } else if (!canOrder) {
+    step =
+      ctx.access.mode === "read_only" ? null : (
+        <Alert>Viewers can read evaluations but not order them. Ask the workspace owner for member access.</Alert>
+      );
+  } else {
+    const inputs = original.inputs;
+    // Company and stage are the original order's: the server refuses a re-review naming others.
+    const prefill: EvaluationPrefill = {
+      company: original.companyName,
+      stage: inputStageFor(original.stage),
+      currency: inputs && isCurrency(inputs.currency) ? inputs.currency : "EUR",
+      roundSize: inputs?.roundSize ?? null,
+    };
+    step = <NewEvaluationForm slug={slug} tier="premium" prefill={prefill} rereviewOf={original.id} />;
+  }
+
+  return (
+    <Stack>
+      <PageHeader
+        title={`Free re-review: ${original.companyName}`}
+        description="Upload the material with the gaps fixed and confirm the figures. It goes through the same six signed gates, at no charge."
+        actions={back}
+      />
+      <ReadOnlyBanner ctx={ctx} feature="evaluate_pro_monthly" />
       {step}
     </Stack>
   );

@@ -132,6 +132,15 @@ describe("evaluation view", () => {
     expect(view.memo.sections.at(-1)!.heading).toBe("Figures");
   });
 
+  it("says a released Premium report was signed, and a draft that it wasn't", () => {
+    const draft = toEvaluationView(row("premium"), []);
+    expect(draft.reviewLabel).toBe("AI draft for human review");
+    const signed = toEvaluationView(row("premium"), [], { signed: true });
+    expect(signed.reviewLabel).toBe("Checked and signed by named reviewers through six gates");
+    expect(signed.memo.subtitle).toContain("Checked and signed by named reviewers");
+    expect(toEvaluationView(row("pro"), [], { signed: true }).reviewLabel).toBe("AI only, not reviewed by a person");
+  });
+
   it("refuses a scorecard it can't read", () => {
     const broken = { ...row("pro"), scorecard: { version: 2 } };
     expect(() => toEvaluationView(broken, [])).toThrow(/can't read/);

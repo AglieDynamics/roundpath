@@ -1,7 +1,8 @@
 import { CONFIDENCE_LABEL, type KillSwitchOutcome } from "@/lib/evaluate/engine";
 import { rate, runwayText } from "@/lib/evaluate/memo";
-import type { CitationView, EvaluationView, FigureView } from "@/lib/evaluate/view";
-import { integer, money, multiple, percent } from "@/lib/format";
+import type { ReleasedReview } from "@/lib/evaluate/premium";
+import type { CitationView, EvaluationView, FigureView, OverrideView } from "@/lib/evaluate/view";
+import { dateTime, integer, money, multiple, percent } from "@/lib/format";
 import { CopyMemoButton } from "./CopyMemoButton";
 import s from "./evaluate.module.css";
 
@@ -14,14 +15,26 @@ import s from "./evaluate.module.css";
  * - `linkCitations`: when true, "file, page N" citations link to `/api/files/[id]#page=N`,
  *   which opens the file for signed-in members of the order's workspace. Leave it off where
  *   the reader is not a member (shared reports, verification pages).
+ * - `review` (optional): the signed review record of a released Premium report, from
+ *   `loadReleasedReview` in `@/lib/evaluate/premium-orders`. Shows each gate's signer and
+ *   date, the partner's recommendation and verdict, and every score override with its reason.
  */
-export function ScorecardView({ view, linkCitations = false }: { view: EvaluationView; linkCitations?: boolean }) {
+export function ScorecardView({
+  view,
+  linkCitations = false,
+  review,
+}: {
+  view: EvaluationView;
+  linkCitations?: boolean;
+  review?: ReleasedReview;
+}) {
   const { detail } = view;
   // Heading ids are unique per evaluation, so two scorecards can share a page.
   const id: SectionId = (name) => `ev-${view.evaluationId}-${name}`;
   return (
     <article className={s.scorecard} aria-label={`${view.tierLabel} evaluation of ${view.company}`}>
       <Summary view={view} />
+      {review ? <SignedReview id={id} review={review} overrides={detail?.overrides ?? []} /> : null}
       {detail === null ? (
         <section className={s.section} aria-labelledby={id("gaps")}>
           <h2 id={id("gaps")}>Top gaps to fix</h2>
@@ -37,7 +50,7 @@ export function ScorecardView({ view, linkCitations = false }: { view: Evaluatio
             <h2 id={id("gaps")}>Top gaps</h2>
             <Gaps view={view} linkCitations={linkCitations} />
           </section>
-          <Dimensions id={id} detail={detail} linkCitations={linkCitations} />
+          <Dimensions id={id} detail={detail} linkCitations={linkCitations} overridesShownAbove={review !== undefined} />
           <KillSwitches id={id} detail={detail} linkCitations={linkCitations} />
           {detail.redFlags.length > 0 ? (
             <section className={s.section} aria-labelledby={id("flags")}>
@@ -219,6 +232,64 @@ function Summary({ view }: { view: EvaluationView }) {
   );
 }
 
+/** Who signed each gate and when, the partner's recommendation and verdict, and every score change with its reason. */
+function SignedReview({ id, review, overrides }: { id: SectionId; review: ReleasedReview; overrides: OverrideView[] }) {
+  const partner = review.signatures.find((sig) => sig.gate === "G5");
+  return (
+    <section className={s.section} aria-labelledby={id("review")}>
+      <div className={s.sectionHead}>
+        <h2 id={id("review")}>Signed review</h2>
+        <span className={`${s.small} num`}>Released {dateTime(review.releasedAt)}</span>
+      </div>
+      {review.verdictLabel || review.recommendation ? (
+        <figure className={s.verdict}>
+          {review.verdictLabel ? <p className={s.recommendation}>Partner’s verdict: {review.verdictLabel}</p> : null}
+          {review.recommendation ? <blockquote className={s.quote}>{review.recommendation}</blockquote> : null}
+          {partner ? (
+            <figcaption className={s.small}>
+              {partner.signerName}, {partner.roleLabel.toLowerCase()}, {partner.gate} {partner.name}
+            </figcaption>
+          ) : null}
+        </figure>
+      ) : null}
+      <ol className={s.signatures} aria-label="Gate signatures">
+        {review.signatures.map((sig) => (
+          <li key={sig.gate}>
+            <span className={s.gateId}>{sig.gate}</span>
+            <span className={s.gateText}>
+              <b>{sig.signerName}</b>
+              <span className={s.small}>
+                {sig.roleLabel} · {sig.name}
+              </span>
+            </span>
+            <span className={`${s.small} num`}>Signed {dateTime(sig.signedAt)}</span>
+          </li>
+        ))}
+      </ol>
+      {overrides.length > 0 ? (
+        <div className={s.overrides}>
+          <h3>Score changes by reviewers</h3>
+          <ul className={s.list}>
+            {overrides.map((o) => (
+              <li key={`${o.dimension}-${o.criterionId}-${o.at.getTime()}`}>
+                <b>
+                  {o.criterionId} {o.criterionName}: <span className="num">{o.from}</span> to <span className="num">{o.to}</span>
+                </b>
+                <span>{o.reason}</span>
+                <span className={`${s.small} num`}>
+                  {o.gate}, {dateTime(o.at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className={s.small}>No reviewer changed a score from the AI draft.</p>
+      )}
+    </section>
+  );
+}
+
 function Gaps({ view, linkCitations }: { view: EvaluationView; linkCitations: boolean }) {
   if (view.topGaps.length === 0) return <p className={s.muted}>No gaps: every criterion has evidence and scores above 2.</p>;
   return (
@@ -236,7 +307,18 @@ function Gaps({ view, linkCitations }: { view: EvaluationView; linkCitations: bo
 type Detail = NonNullable<EvaluationView["detail"]>;
 type SectionId = (name: string) => string;
 
-function Dimensions({ id, detail, linkCitations }: { id: SectionId; detail: Detail; linkCitations: boolean }) {
+function Dimensions({
+  id,
+  detail,
+  linkCitations,
+  overridesShownAbove,
+}: {
+  id: SectionId;
+  detail: Detail;
+  linkCitations: boolean;
+  /** The signed review already lists every override with its reason. */
+  overridesShownAbove: boolean;
+}) {
   return (
     <section className={s.section} aria-labelledby={id("dims")}>
       <div className={s.sectionHead}>
@@ -301,7 +383,7 @@ function Dimensions({ id, detail, linkCitations }: { id: SectionId; detail: Deta
           </details>
         ))}
       </div>
-      {detail.overrides.length > 0 ? (
+      {detail.overrides.length > 0 && !overridesShownAbove ? (
         <p className={s.small}>
           Reviewer changes:{" "}
           {detail.overrides.map((o) => `${o.criterionId} ${o.criterionName} ${o.from} to ${o.to} (${o.gate}: ${o.reason})`).join("; ")}

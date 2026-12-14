@@ -2,7 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { createEvaluationOrderAction, readFiguresAction } from "@/app/(app)/w/[slug]/raise/evaluations/new/actions";
+import {
+  createEvaluationOrderAction,
+  createPremiumOrderAction,
+  createRereviewOrderAction,
+  readFiguresAction,
+} from "@/app/(app)/w/[slug]/raise/evaluations/new/actions";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, SelectField, TextField } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/States";
@@ -16,8 +21,9 @@ import {
   type FiguresDraft,
 } from "@/lib/evaluate/figures-form";
 import { COMPANY_MAX, PLAN_YEARS, SOURCE_MAX } from "@/lib/evaluate/inputs";
-import { PRIVACY_NOTE, TIER_LABEL, type FounderTier } from "@/lib/evaluate/tiers";
-import { integer } from "@/lib/format";
+import { premiumPriceCents, promiseText } from "@/lib/evaluate/premium";
+import { PRIVACY_NOTE, TIER_LABEL, type EvaluationTier } from "@/lib/evaluate/tiers";
+import { integer, money } from "@/lib/format";
 import { COMPANY_STAGE_LABEL, CURRENCIES } from "@/lib/taxonomy";
 import s from "./evaluate.module.css";
 import { MaterialPicker, type MaterialEntry } from "./MaterialPicker";
@@ -41,12 +47,26 @@ const QUALITATIVE_LABEL: Record<(typeof QUALITATIVE_CHECKS)[number], string> = {
   financial: "Financial",
 };
 
+type Failure = { error: string; fieldErrors?: Record<string, string> };
+
 /**
- * Orders a Snapshot or Pro evaluation: the material (uploaded straight to storage), then the
- * round figures the engine runs on. "Read my files" can fill empty fields from the material,
- * highlighted with the file and page each came from, for the founder to check.
+ * Orders an evaluation: the material (uploaded straight to storage), then the round figures
+ * the engine runs on. "Read my files" can fill empty fields from the material, highlighted
+ * with the file and page each came from, for the founder to check. Snapshot and Pro start
+ * the draft at once; Premium goes to card payment first; a free re-review (`rereviewOf`, a
+ * released Premium order) starts at once with no payment.
  */
-export function NewEvaluationForm({ slug, tier, prefill }: { slug: string; tier: FounderTier; prefill: EvaluationPrefill }) {
+export function NewEvaluationForm({
+  slug,
+  tier,
+  prefill,
+  rereviewOf,
+}: {
+  slug: string;
+  tier: EvaluationTier;
+  prefill: EvaluationPrefill;
+  rereviewOf?: string;
+}) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [entries, setEntries] = useState<MaterialEntry[]>([]);
@@ -58,6 +78,7 @@ export function NewEvaluationForm({ slug, tier, prefill }: { slug: string; tier:
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const [reading, startRead] = useTransition();
+  const [redirecting, setRedirecting] = useState(false);
 
   // After a failed submit, take the person to the first field that needs attention.
   useEffect(() => {
@@ -68,7 +89,9 @@ export function NewEvaluationForm({ slug, tier, prefill }: { slug: string; tier:
   const uploading = entries.some((e) => e.phase === "uploading" || e.phase === "verifying");
   const ready = entries.filter((e): e is MaterialEntry & { fileId: string } => e.phase === "ready" && e.fileId !== null);
   const material = ready.map((e) => ({ fileId: e.fileId, role: e.role }));
-  const busy = pending || reading;
+  const busy = pending || reading || redirecting;
+  /** A free re-review keeps the first report's company and stage. */
+  const rereview = rereviewOf !== undefined;
 
   /** Changes one field; a highlighted field stops being highlighted once the founder edits it. */
   const edit = (path: string, change: (d: FiguresDraft) => FiguresDraft) => {
@@ -132,16 +155,40 @@ export function NewEvaluationForm({ slug, tier, prefill }: { slug: string; tier:
       return;
     }
     setFieldErrors({});
+    const orderHref = (orderId: string) => `/w/${slug}/raise/evaluations/${orderId}`;
+    const failed = (result: Failure) => {
+      setError(result.error);
+      setFieldErrors(result.fieldErrors ?? {});
+    };
     start(async () => {
-      const result = await createEvaluationOrderAction(slug, { tier, inputs, files: material });
-      if (!result.ok) {
-        setError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
-        return;
+      if (tier === "premium" && rereviewOf) {
+        const result = await createRereviewOrderAction(slug, { rereviewOf, inputs, files: material });
+        if (!result.ok) return failed(result);
+        router.push(orderHref(result.data.orderId));
+      } else if (tier === "premium") {
+        const result = await createPremiumOrderAction(slug, { inputs, files: material });
+        if (!result.ok) return failed(result);
+        setRedirecting(true);
+        // Stripe Checkout is another site; without it the order page offers "Complete payment".
+        if (result.data.checkoutUrl) window.location.assign(result.data.checkoutUrl);
+        else router.push(`${orderHref(result.data.orderId)}?payment=unavailable`);
+      } else {
+        const result = await createEvaluationOrderAction(slug, { tier, inputs, files: material });
+        if (!result.ok) return failed(result);
+        router.push(orderHref(result.data.orderId));
       }
-      router.push(`/w/${slug}/raise/evaluations/${result.data.orderId}`);
     });
   };
+
+  const submitCopy =
+    tier === "premium" && rereviewOf
+      ? { note: `Your free re-review: no charge. Released within ${promiseText(draft.stage)}.`, button: "Request free re-review" }
+      : tier === "premium"
+        ? {
+            note: `${money(premiumPriceCents(draft.stage) / 100)} for a ${COMPANY_STAGE_LABEL[draft.stage]} round, plus VAT where it applies. Released within ${promiseText(draft.stage)}, counted from payment.`,
+            button: "Continue to payment",
+          }
+        : { note: "The AI draft usually takes under 30 minutes. We email you when it’s ready.", button: `Order ${TIER_LABEL[tier]} evaluation` };
 
   const hint = (path: string, fallback?: ReactNode) =>
     filled.has(path) && sources[path] ? <span className={s.source}>From {sources[path]}. Check it.</span> : fallback;
@@ -210,6 +257,8 @@ export function NewEvaluationForm({ slug, tier, prefill }: { slug: string; tier:
             maxLength={COMPANY_MAX}
             autoComplete="organization"
             required
+            readOnly={rereview}
+            hint={rereview ? "From your first report" : undefined}
             error={fieldErrors.company}
             disabled={busy}
             onChange={(e) => {
@@ -222,8 +271,9 @@ export function NewEvaluationForm({ slug, tier, prefill }: { slug: string; tier:
             name="stage"
             value={draft.stage}
             options={STAGE_OPTIONS}
+            hint={rereview ? "From your first report" : undefined}
             error={fieldErrors.stage}
-            disabled={busy}
+            disabled={busy || rereview}
             onChange={(e) => {
               const v = e.currentTarget.value;
               const stage = INPUT_STAGES.find((st) => st === v);
@@ -369,11 +419,9 @@ export function NewEvaluationForm({ slug, tier, prefill }: { slug: string; tier:
       </fieldset>
 
       <div className={s.submitRow}>
-        <p className={s.small}>
-          The AI draft usually takes under 30 minutes. We email you when it’s ready.
-        </p>
-        <Button type="submit" disabled={busy || uploading} aria-busy={pending}>
-          {pending ? "Ordering…" : `Order ${TIER_LABEL[tier]} evaluation`}
+        <p className={`${s.small} num`}>{submitCopy.note}</p>
+        <Button type="submit" disabled={busy || uploading} aria-busy={pending || redirecting}>
+          {redirecting ? "Opening payment…" : pending ? "Ordering…" : submitCopy.button}
         </Button>
       </div>
     </form>
