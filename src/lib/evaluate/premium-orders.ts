@@ -120,15 +120,13 @@ export function questionCounts(thread: readonly ThreadMessage[]): { asked: numbe
   return { asked: questions.length, open: questions.filter((m) => m.answeredAt === null).length };
 }
 
-export const ANSWER_MAX = 5000;
-export const MAX_ANSWER_FILES = 10;
-
 /**
  * Answers the reviewers' open questions for the customer: the answer (text and ready
- * evidence files of the order's workspace) goes into the order thread, every open question is
- * marked answered, the paused clock restarts and the order goes back in review, all in one
- * transaction; then the reviewer holding the open gate is told. False when no question is
- * open any more. Callers validate the input and check the files belong to the workspace.
+ * evidence files of the order's workspace) goes into the order thread as the founder's or,
+ * for a review an investor requested, the investor's, every open question is marked answered,
+ * the paused clock restarts and the order goes back in review, all in one transaction; then
+ * the reviewer holding the open gate is told. False when no question is open any more.
+ * Callers validate the input and check the files belong to the workspace.
  */
 export async function answerOrderQuestions(
   order: OrderRow,
@@ -145,7 +143,14 @@ export async function answerOrderQuestions(
     const now = new Date();
     const [message] = await tx
       .insert(orderMessages)
-      .values({ orderId: current.id, author: "founder", authorId: by.userId, body: answer.body, fileIds: [...answer.fileIds], createdAt: now })
+      .values({
+        orderId: current.id,
+        author: isInvestorReview(current) ? "investor" : "founder",
+        authorId: by.userId,
+        body: answer.body,
+        fileIds: [...answer.fileIds],
+        createdAt: now,
+      })
       .returning({ id: orderMessages.id });
     if (!message) throw new Error(`Answer insert on order ${current.id} returned no row`);
     const questions = await tx

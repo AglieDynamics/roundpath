@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb, type Tx } from "@/db";
 import { applications, evaluationOrders } from "@/db/schema";
@@ -14,7 +14,7 @@ import { canWithdraw, promisedAtFor, resumeClock } from "@/lib/review/rules";
 import { COMPANY_STAGE_LABEL } from "@/lib/taxonomy";
 import { enqueueEvaluationDraft } from "./draft-job";
 import type { OrderRow } from "./orders";
-import { isInvestorReview, orderPagePath, promiseText, withdrawalTerms, type WithdrawalTerms } from "./premium";
+import { awaitingPayment, isInvestorReview, orderPagePath, promiseText, withdrawalTerms, type WithdrawalTerms } from "./premium";
 import { PREMIUM_PAYMENT_KIND, type CapturedPayment, type PremiumPayment } from "./premium-checkout";
 import { emailOrderTeam, gateRows, isG1Signed } from "./premium-orders";
 
@@ -52,7 +52,7 @@ function lineItem(order: OrderRow): { name: string; description: string } {
     : { name: `Premium evaluation: ${order.companyName}`, description: `${COMPANY_STAGE_LABEL[order.stage]} round. ${terms}` };
 }
 
-async function createCheckout(stripe: Stripe, { order, workspace, email }: CheckoutInput): Promise<string> {
+async function createCheckout(stripe: Stripe, tx: Tx, { order, workspace, email }: CheckoutInput): Promise<string> {
   const [customer, taxActive] = await Promise.all([ensureStripeCustomer(stripe, workspace, email), stripeTaxActive(stripe)]);
   const metadata = { kind: PREMIUM_PAYMENT_KIND, orderId: order.id, workspaceId: workspace.id };
   const session = await stripe.checkout.sessions.create({
@@ -82,14 +82,15 @@ async function createCheckout(stripe: Stripe, { order, workspace, email }: Check
     cancel_url: orderUrl(workspace.slug, order, "?payment=canceled"),
   });
   if (!session.url) throw new Error(`Stripe returned no URL for checkout session ${session.id}`);
-  await getDb()
-    .update(evaluationOrders)
-    .set({ stripeCheckoutSessionId: session.id })
-    .where(and(eq(evaluationOrders.id, order.id), isNull(evaluationOrders.paidAt)));
+  await tx.update(evaluationOrders).set({ stripeCheckoutSessionId: session.id }).where(eq(evaluationOrders.id, order.id));
   return session.url;
 }
 
-export type CheckoutStart = { status: "redirect"; url: string } | { status: "paid" };
+/**
+ * "redirect" to the payment page; "paid" when the last session was paid and the webhook will
+ * confirm it shortly; "closed" when the order no longer waits for a payment (it was cancelled).
+ */
+export type CheckoutStart = { status: "redirect"; url: string } | { status: "paid" } | { status: "closed" };
 
 /** A session counts as paid only once Stripe has the money: completing it isn't enough. */
 function isPaid(session: Stripe.Checkout.Session): boolean {
@@ -97,19 +98,28 @@ function isPaid(session: Stripe.Checkout.Session): boolean {
 }
 
 /**
- * Where to pay an unpaid Premium order: its Checkout session while that is still open (so
- * one order never has two payable sessions), otherwise a new one. "paid" means the last
- * session was paid and the webhook will confirm it shortly. A session completed without
- * the money arriving leaves the order payable through a new session.
+ * Where to pay an unpaid Premium order: its Checkout session while that is still open,
+ * otherwise a new one. The order row stays locked while the session is looked up or made, so
+ * two tabs or clicks never make two payable sessions for one order. A session completed
+ * without the money arriving leaves the order payable through a new session.
  */
 export async function checkoutForOrder(stripe: Stripe, input: CheckoutInput): Promise<CheckoutStart> {
-  const existingId = input.order.stripeCheckoutSessionId;
-  if (existingId) {
-    const existing = await stripe.checkout.sessions.retrieve(existingId);
-    if (isPaid(existing)) return { status: "paid" };
-    if (existing.status === "open" && existing.url) return { status: "redirect", url: existing.url };
-  }
-  return { status: "redirect", url: await createCheckout(stripe, input) };
+  return getDb().transaction(async (tx): Promise<CheckoutStart> => {
+    const [order] = await tx
+      .select()
+      .from(evaluationOrders)
+      .where(and(eq(evaluationOrders.id, input.order.id), eq(evaluationOrders.workspaceId, input.workspace.id)))
+      .for("update");
+    if (!order) return { status: "closed" };
+    if (order.paidAt) return { status: "paid" };
+    if (!awaitingPayment(order)) return { status: "closed" };
+    if (order.stripeCheckoutSessionId) {
+      const existing = await stripe.checkout.sessions.retrieve(order.stripeCheckoutSessionId);
+      if (isPaid(existing)) return { status: "paid" };
+      if (existing.status === "open" && existing.url) return { status: "redirect", url: existing.url };
+    }
+    return { status: "redirect", url: await createCheckout(stripe, tx, { ...input, order }) };
+  });
 }
 
 /**
@@ -147,7 +157,8 @@ export async function withdrawPremiumOrder(
   expectedRefundCents: number,
 ): Promise<WithdrawOutcome> {
   const refused = (reason: string): WithdrawOutcome => ({ ok: false, reason });
-  if (order.tier !== "premium" || !canWithdraw(order.state)) return refused("This review can’t be withdrawn any more.");
+  const tooLate = `This ${isInvestorReview(order) ? "review" : "evaluation"} can’t be withdrawn any more.`;
+  if (order.tier !== "premium" || !canWithdraw(order.state)) return refused(tooLate);
   const stripe = getStripe();
   if (order.paidAt === null && order.stripeCheckoutSessionId && stripe) {
     if (!(await closeCheckout(stripe, order.stripeCheckoutSessionId))) {
@@ -162,7 +173,7 @@ export async function withdrawPremiumOrder(
       .from(evaluationOrders)
       .where(and(eq(evaluationOrders.id, order.id), eq(evaluationOrders.workspaceId, order.workspaceId)))
       .for("update");
-    if (!current || !canWithdraw(current.state)) return refused("This review can’t be withdrawn any more.");
+    if (!current || !canWithdraw(current.state)) return refused(tooLate);
     const g1Signed = isG1Signed(await gateRows(current.id, tx));
     const terms = withdrawalTerms(current, g1Signed);
     const refundCents = terms.kind === "refund" ? terms.refundCents : 0;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { beginMaterialUploadAction, finishMaterialUploadAction } from "@/app/(app)/w/[slug]/raise/evaluations/new/actions";
 import { Button } from "@/components/ui/Button";
-import { ORDER_FILE_ROLE_LABEL, readability, type OrderFileRole } from "@/lib/evaluate/material";
+import { ORDER_FILE_ROLE_LABEL, readability, type OrderFileRole, type Readability } from "@/lib/evaluate/material";
 import { UPLOAD_RULES } from "@/lib/upload-rules";
 import s from "./evaluate.module.css";
 import { materialContentType, uploadDirect } from "./upload";
@@ -25,7 +25,7 @@ export type MaterialEntry = {
 
 const SLOTS: { role: OrderFileRole; accept: string; multiple: boolean; hint: string }[] = [
   { role: "deck", accept: "application/pdf,.pdf", multiple: false, hint: "PDF. Required." },
-  { role: "model", accept: ".pdf,.csv,.xlsx", multiple: false, hint: "PDF or CSV is read; Excel is attached but not read yet." },
+  { role: "model", accept: ".pdf,.csv,.xlsx", multiple: false, hint: "Excel, PDF or CSV. Excel is read sheet by sheet." },
   { role: "document", accept: ".pdf,.csv,.xlsx,.docx", multiple: true, hint: "Anything else an investor would ask for: PDF is read best." },
 ];
 
@@ -154,6 +154,14 @@ export function MaterialPicker({
   );
 }
 
+/** How Claude reads each kind of file it can read. */
+const READ_AS: Record<Extract<Readability, { readable: true }>["kind"], string> = {
+  pdf: "Claude reads it page by page.",
+  xlsx: "Claude reads it sheet by sheet.",
+  docx: "Claude reads it paragraph by paragraph.",
+  text: "Claude reads it as text.",
+};
+
 function FileRow({ entry, onRemove }: { entry: MaterialEntry; onRemove: () => void }) {
   const check = readability({ contentType: entry.contentType, sizeBytes: entry.size, status: "ready" });
   return (
@@ -166,7 +174,7 @@ function FileRow({ entry, onRemove }: { entry: MaterialEntry; onRemove: () => vo
       onRemove={onRemove}
       ready={
         check.readable ? (
-          <span className={s.fileStatus}>Uploaded. {check.kind === "pdf" ? "Claude reads it page by page." : "Claude reads it as text."}</span>
+          <span className={s.fileStatus}>Uploaded. {READ_AS[check.kind]}</span>
         ) : (
           <span className={s.fileStatus} data-tone="warn">
             Uploaded. {check.reason}

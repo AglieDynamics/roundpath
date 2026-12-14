@@ -80,7 +80,7 @@ describe("evaluation view", () => {
 
   it("lists unread files and says so in the memo", () => {
     const view = toEvaluationView(row("pro"), []);
-    expect(view.unread).toEqual([{ fileId: "f-xlsx", fileName: "model.xlsx", reason: "Excel files can't be read yet." }]);
+    expect(view.unread).toEqual([{ id: "N1", fileId: "f-xlsx", fileName: "model.xlsx", reason: "Excel files can't be read yet." }]);
     expect(view.memo.sections.find((s) => s.heading === "Material not read")!.lines).toEqual(["model.xlsx: Excel files can't be read yet."]);
   });
 

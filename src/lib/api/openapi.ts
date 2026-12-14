@@ -112,9 +112,9 @@ function paths(): Json {
     "/applications/{id}": {
       get: {
         operationId: "getApplication",
-        summary: "One application with its validation, fit score and scorecard order state",
+        summary: "One application with its validation, fit score, scorecard order state and human review",
         parameters: [idParameter("Application")],
-        responses: { ...ok(200, "The application", "Application"), ...errors(404) },
+        responses: { ...ok(200, "The application", "ApplicationDetail"), ...errors(404) },
       },
     },
     "/applications/{id}/status": {

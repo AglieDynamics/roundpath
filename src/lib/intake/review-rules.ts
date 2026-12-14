@@ -23,13 +23,14 @@ export type ReviewRequestCheck<T extends ReviewOrderFacts = ReviewOrderFacts> =
   | { ok: true; next: "resume"; order: T }
   | { ok: false; reason: string };
 
-const UNDER_WAY: ReadonlySet<OrderState> = new Set(["ordered", "ai_draft", "in_review", "questions"]);
+/** A paid review in these states is still being worked on: drafted, reviewed or waiting on questions. */
+export const REVIEW_UNDER_WAY: ReadonlySet<OrderState> = new Set(["ordered", "ai_draft", "in_review", "questions"]);
 const SCORECARD_READY: ReadonlySet<OrderState> = new Set(["released", "shared"]);
 
 export function checkReviewRequest<T extends ReviewOrderFacts>(input: ReviewRequestInput<T>): ReviewRequestCheck<T> {
   const latest = input.latestReview;
   if (latest && awaitingPayment(latest)) return { ok: true, next: "resume", order: latest };
-  if (latest && UNDER_WAY.has(latest.state)) return { ok: false, reason: "RoundPath reviewers are already working on this application." };
+  if (latest && REVIEW_UNDER_WAY.has(latest.state)) return { ok: false, reason: "RoundPath reviewers are already working on this application." };
   if (latest && SCORECARD_READY.has(latest.state)) return { ok: false, reason: "RoundPath reviewers already signed this application’s scorecard." };
   if (latest?.state === "failed") {
     return { ok: false, reason: "The last review couldn’t start. Contact support and the review team restarts it with the same deck." };

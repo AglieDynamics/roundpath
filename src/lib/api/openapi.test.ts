@@ -53,6 +53,18 @@ describe("OpenAPI document", () => {
     );
   });
 
+  it("documents the paid human review on application.scored and on one application", () => {
+    type ObjectSchema = { properties: Record<string, unknown>; required: string[] };
+    const scored = schemas.ApplicationScoredEvent as { properties: { data: ObjectSchema } };
+    expect(scored.properties.data.required).toEqual(["application", "review"]);
+    expect(scored.properties.data.properties.review).toMatchObject({ anyOf: [{ $ref: "#/components/schemas/ApplicationReview" }, { type: "null" }] });
+    const getOne = (doc.paths as Record<string, { get: { responses: Record<string, { content: Record<string, { schema: unknown }> }> } }>)[
+      "/applications/{id}"
+    ]!.get;
+    expect(getOne.responses["200"]!.content["application/json"]!.schema).toEqual({ $ref: "#/components/schemas/ApplicationDetail" });
+    expect((schemas.ApplicationDetail as ObjectSchema).required).toContain("review");
+  });
+
   it("keeps component schemas free of standalone $schema and $id", () => {
     for (const schema of Object.values(schemas)) {
       expect(schema).not.toHaveProperty("$schema");

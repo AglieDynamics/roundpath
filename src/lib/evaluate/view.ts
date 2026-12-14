@@ -205,7 +205,8 @@ export type EvaluationView = {
   /** Why the grade or recommendation was held down. */
   notes: string[];
   topGaps: GapView[];
-  unread: { fileId: string; fileName: string; reason: string }[];
+  /** Files, or parts of files, that weren't read: one entry each, by its register id. */
+  unread: { id: string; fileId: string; fileName: string; reason: string }[];
   /** Everything beyond the grade and top gaps; null for Snapshot. */
   detail: EvaluationDetail | null;
   memo: MemoDocument;
@@ -326,6 +327,7 @@ export function toEvaluationView(
   });
 
   const unread = evaluation.claims.filter(isUnreadEntry).map((c) => ({
+    id: c.id,
     fileId: c.fileId,
     fileName: c.fileName,
     reason: c.claim.replace(/^Not read: /, ""),

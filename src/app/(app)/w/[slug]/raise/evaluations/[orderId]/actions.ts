@@ -1,27 +1,22 @@
 "use server";
 
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { evaluationOrders, files, orderMessages, user } from "@/db/schema";
+import { evaluationOrders, files } from "@/db/schema";
 import { fail, ok, toActionError, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { recordAudit } from "@/lib/audit";
 import { getStripe, paymentsReady } from "@/lib/billing/stripe";
 import { canUse, canView } from "@/lib/entitlements";
 import { enqueueEvaluationDraft } from "@/lib/evaluate/draft-job";
 import { getOrder, includedProOrdersThisMonth, type OrderRow } from "@/lib/evaluate/orders";
-import { awaitingPayment, withdrawalTerms, type WithdrawalTerms } from "@/lib/evaluate/premium";
-import { emailOrderTeam, gateRows, isG1Signed } from "@/lib/evaluate/premium-orders";
-import { checkoutForOrder, closeCheckout, enqueueOrderRefund } from "@/lib/evaluate/premium-payment";
+import { answerSchema, awaitingPayment, beginAnswerSchema, withdrawInputSchema, type WithdrawalTerms } from "@/lib/evaluate/premium";
+import { answerOrderQuestions } from "@/lib/evaluate/premium-orders";
+import { checkoutForOrder, withdrawPremiumOrder } from "@/lib/evaluate/premium-payment";
 import { createShares, revokeShare } from "@/lib/evaluate/shared-reports";
 import { PAYMENTS_NOT_READY, PRO_INCLUDED_PER_MONTH } from "@/lib/evaluate/tiers";
-import { env } from "@/lib/env";
-import { beginUpload, finishUpload, UPLOAD_RULES } from "@/lib/files";
-import { moneyExact } from "@/lib/format";
-import { absoluteUrl } from "@/lib/http";
-import { enqueueJob } from "@/lib/jobs/queue";
-import { canWithdraw, gateName, openGate, resumeClock } from "@/lib/review/rules";
+import { beginUpload, finishUpload } from "@/lib/files";
 import { authorizeWorkspace, hasRole, type WorkspaceContext } from "@/lib/session";
 
 /**
@@ -99,6 +94,7 @@ export async function payOrderAction(slug: string, orderId: string): Promise<Act
     if (!stripe || !paymentsReady()) return fail(PAYMENTS_NOT_READY);
     const checkout = await checkoutForOrder(stripe, { order, workspace: ctx.workspace, email: ctx.user.email });
     if (checkout.status === "paid") return fail("Your payment went through. We’re confirming it with the bank; this page updates in a moment.");
+    if (checkout.status === "closed") return fail("This evaluation doesn’t need a payment.");
     await recordAudit({
       workspaceId: ctx.workspace.id,
       actorType: "user",
@@ -113,110 +109,34 @@ export async function payOrderAction(slug: string, orderId: string): Promise<Act
   }
 }
 
-const withdrawSchema = z.object({ expectedRefundCents: z.number().int().nonnegative() });
-
-const REFUND_REASON = {
-  full: "Withdrawn before G1 was signed; refunded in full.",
-  half: "Withdrawn after G1 was signed; half the price refunded.",
-} as const;
-
 /**
- * Withdraws a Premium order: cancels it if unpaid (closing its Checkout session first), or
- * refunds in full before G1 is signed and half after. The founder confirmed a refund amount;
- * if a gate was signed since, nothing changes and they confirm the new amount. The order's
- * clock stops; the refund itself runs as a job, queued in the same transaction, so Stripe
- * errors are retried and the refund can't be lost.
+ * Withdraws a Premium order: cancels it if unpaid, or refunds in full before G1 is signed and
+ * half after (see withdrawPremiumOrder). The person who ordered it or a workspace owner.
  */
 export async function withdrawOrderAction(
   slug: string,
   orderId: string,
-  input: z.input<typeof withdrawSchema>,
+  input: z.input<typeof withdrawInputSchema>,
 ): Promise<ActionResult<WithdrawalTerms>> {
   try {
     const found = await premiumOrder(slug, orderId);
     if (!found) return fail(NOT_FOUND);
     const { ctx, order } = found;
-    const parsed = withdrawSchema.safeParse(input);
+    const parsed = withdrawInputSchema.safeParse(input);
     if (!parsed.success) return fail("Open the withdrawal again and confirm.");
     if (!hasRole(ctx, "owner") && order.orderedBy !== ctx.user.id) {
       return fail("Only the person who ordered this evaluation or a workspace owner can withdraw it.");
     }
-    if (!canWithdraw(order.state)) return fail("This evaluation can’t be withdrawn any more.");
-
-    const stripe = getStripe();
-    if (order.paidAt === null && order.stripeCheckoutSessionId && stripe) {
-      if (!(await closeCheckout(stripe, order.stripeCheckoutSessionId))) {
-        return fail("Your payment just went through. Refresh the page, then withdraw for a full refund.");
-      }
-    }
-    if (order.paidAt !== null && !stripe) return fail("Refunds can’t be issued right now. Try again later or contact support.");
-
-    const workspaceId = ctx.workspace.id;
-    const result = await getDb().transaction(async (tx): Promise<{ refused: string } | { terms: WithdrawalTerms }> => {
-      const [current] = await tx
-        .select()
-        .from(evaluationOrders)
-        .where(and(eq(evaluationOrders.id, order.id), eq(evaluationOrders.workspaceId, workspaceId)))
-        .for("update");
-      if (!current || !canWithdraw(current.state)) return { refused: "This evaluation can’t be withdrawn any more." };
-      const g1Signed = isG1Signed(await gateRows(current.id, tx));
-      const terms = withdrawalTerms(current, g1Signed);
-      const refundCents = terms.kind === "refund" ? terms.refundCents : 0;
-      if (refundCents !== parsed.data.expectedRefundCents) {
-        return { refused: `The refund changed while you were deciding: it is now ${moneyExact(refundCents / 100, current.currency)}. Check it and confirm again.` };
-      }
-      const now = new Date();
-      await tx
-        .update(evaluationOrders)
-        .set({
-          state: "withdrawn",
-          withdrawnAt: now,
-          refundCents,
-          refundReason: terms.kind === "refund" ? REFUND_REASON[terms.share] : null,
-          ...resumeClock(current, now),
-        })
-        .where(eq(evaluationOrders.id, current.id));
-      await recordAudit(
-        {
-          workspaceId,
-          actorType: "user",
-          actorId: ctx.user.id,
-          action: "evaluation_order.withdraw",
-          targetType: "evaluation_order",
-          targetId: current.id,
-          meta: { paid: current.paidAt !== null, g1Signed, refundCents, fromState: current.state },
-        },
-        tx,
-      );
-      if (terms.kind === "refund") await enqueueOrderRefund(current.id, tx);
-      return { terms };
-    });
-    if ("refused" in result) return fail(result.refused);
-
-    const { terms } = result;
-    await emailOrderTeam(order, {
-      subject: terms.kind === "refund" ? `Premium evaluation of ${order.companyName} withdrawn` : `Premium order for ${order.companyName} cancelled`,
-      lines:
-        terms.kind === "refund"
-          ? [
-              `${ctx.user.name} withdrew the Premium evaluation of ${order.companyName}. The review has stopped.`,
-              `We’re refunding ${moneyExact(terms.refundCents / 100, order.currency)}${terms.share === "half" ? ", half the price, as G1 was already signed" : ", the full price"}, plus any VAT on it, to the card that paid. It arrives in 5 to 10 business days.`,
-            ]
-          : [`${ctx.user.name} cancelled the Premium order for ${order.companyName} before it was paid. Nothing was charged.`],
-      dedupeKey: `premium.withdrawn:${order.id}`,
-    });
+    const outcome = await withdrawPremiumOrder(order, { userId: ctx.user.id, name: ctx.user.name }, parsed.data.expectedRefundCents);
+    if (!outcome.ok) return fail(outcome.reason);
     refresh();
-    return ok(terms);
+    return ok(outcome.terms);
   } catch (error) {
     return toActionError(error);
   }
 }
 
 // ---------- answers to reviewer questions ----------
-
-const RULE = UPLOAD_RULES.order_input;
-const ANSWER_MAX = 5000;
-const MAX_ANSWER_FILES = 10;
 
 /** Answers and their uploads are only taken while a reviewer question is open. */
 async function orderWithQuestions(slug: string, orderId: string) {
@@ -225,12 +145,6 @@ async function orderWithQuestions(slug: string, orderId: string) {
 }
 
 const NO_OPEN_QUESTION = "There’s no open question on this evaluation any more.";
-
-const beginAnswerSchema = z.object({
-  filename: z.string().trim().min(1, "Choose a file").max(200),
-  contentType: z.enum(RULE.types, `Use ${RULE.label}.`),
-  sizeBytes: z.number().int().positive().max(RULE.maxBytes, `That file is too large. Use ${RULE.label}.`),
-});
 
 /** Registers a pending evidence file for an answer and returns the presigned URL to upload it to. */
 export async function beginAnswerUploadAction(
@@ -271,17 +185,10 @@ export async function finishAnswerUploadAction(slug: string, orderId: string, fi
   }
 }
 
-const answerSchema = z
-  .object({
-    body: z.string().trim().max(ANSWER_MAX, `Keep the answer under ${ANSWER_MAX.toLocaleString("en-GB")} characters`),
-    fileIds: z.array(z.uuid()).max(MAX_ANSWER_FILES, `Attach up to ${MAX_ANSWER_FILES} files`),
-  })
-  .refine((a) => a.body.length > 0 || a.fileIds.length > 0, { message: "Write an answer or attach a file", path: ["body"] });
-
 /**
  * Answers the reviewers' open questions: the answer (text and evidence files) goes into the
  * order thread, every open question is marked answered, the paused clock restarts and the
- * order goes back in review, all in one transaction. Then the open gate's reviewer is told.
+ * order goes back in review (see answerOrderQuestions). Then the open gate's reviewer is told.
  */
 export async function answerQuestionsAction(
   slug: string,
@@ -294,83 +201,27 @@ export async function answerQuestionsAction(
     const parsed = answerSchema.safeParse(input);
     if (!parsed.success) return fail("Check your answer.", zodFieldErrors(parsed.error));
     const { ctx, order } = found;
-    const workspaceId = ctx.workspace.id;
     const fileIds = [...new Set(parsed.data.fileIds)];
     if (fileIds.length > 0) {
       const ready = await getDb()
         .select({ id: files.id })
         .from(files)
-        .where(and(inArray(files.id, fileIds), eq(files.workspaceId, workspaceId), eq(files.purpose, "order_input"), eq(files.status, "ready")));
+        .where(
+          and(
+            inArray(files.id, fileIds),
+            eq(files.workspaceId, ctx.workspace.id),
+            eq(files.purpose, "order_input"),
+            eq(files.status, "ready"),
+          ),
+        );
       if (ready.length !== fileIds.length) return fail("Some uploads didn’t finish. Remove them and upload again.");
     }
-
-    const answered = await getDb().transaction(async (tx) => {
-      const [current] = await tx
-        .select()
-        .from(evaluationOrders)
-        .where(and(eq(evaluationOrders.id, order.id), eq(evaluationOrders.workspaceId, workspaceId)))
-        .for("update");
-      if (current?.state !== "questions") return null;
-      const now = new Date();
-      const [message] = await tx
-        .insert(orderMessages)
-        .values({ orderId: current.id, author: "founder", authorId: ctx.user.id, body: parsed.data.body, fileIds, createdAt: now })
-        .returning({ id: orderMessages.id });
-      const questions = await tx
-        .update(orderMessages)
-        .set({ answeredAt: now })
-        .where(and(eq(orderMessages.orderId, current.id), eq(orderMessages.isQuestion, true), isNull(orderMessages.answeredAt)))
-        .returning({ id: orderMessages.id });
-      await tx
-        .update(evaluationOrders)
-        .set({ state: "in_review", ...resumeClock(current, now) })
-        .where(eq(evaluationOrders.id, current.id));
-      await recordAudit(
-        {
-          workspaceId,
-          actorType: "user",
-          actorId: ctx.user.id,
-          action: "evaluation_order.answer",
-          targetType: "evaluation_order",
-          targetId: current.id,
-          meta: { messageId: message!.id, questionsAnswered: questions.length, files: fileIds.length },
-        },
-        tx,
-      );
-      return { messageId: message!.id };
-    });
-    if (!answered) return fail(NO_OPEN_QUESTION);
-
-    await notifyOpenGateReviewer(order, answered.messageId);
+    if (!(await answerOrderQuestions(order, { userId: ctx.user.id }, { body: parsed.data.body, fileIds }))) return fail(NO_OPEN_QUESTION);
     refresh();
     return ok(null);
   } catch (error) {
     return toActionError(error);
   }
-}
-
-/** Tells the reviewer holding the open gate that the founder answered and the clock runs again. */
-async function notifyOpenGateReviewer(order: OrderRow, messageId: string): Promise<void> {
-  const gates = await gateRows(order.id);
-  const open = openGate(gates);
-  const assigneeId = gates.find((g) => g.gate === open)?.assigneeId;
-  if (!open || !assigneeId) return;
-  const [reviewer] = await getDb().select({ email: user.email }).from(user).where(eq(user.id, assigneeId)).limit(1);
-  if (!reviewer) return;
-  await enqueueJob(
-    "email.send",
-    {
-      to: reviewer.email,
-      subject: `${order.companyName}: the founder answered`,
-      text: [
-        `The founder answered the open questions on the Premium evaluation of ${order.companyName}, where you hold ${open} ${gateName(open)}.`,
-        "The delivery clock is running again.",
-        "",
-        absoluteUrl(`/review/orders/${order.id}`, env.APP_URL),
-      ].join("\n"),
-    },
-    { dedupeKey: `premium.answer:${messageId}` },
-  );
 }
 
 // ---------- sharing ----------

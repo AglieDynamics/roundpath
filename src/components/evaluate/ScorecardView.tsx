@@ -40,7 +40,7 @@ export function ScorecardView({
           <h2 id={id("gaps")}>Top gaps to fix</h2>
           <Gaps view={view} linkCitations={linkCitations} />
           <p className={s.muted}>
-            Pro adds the evidence behind every score with its file and page, red flags, the bear case, an indicative
+            Pro adds the evidence behind every score with its file and page, sheet or paragraph, red flags, the bear case, an indicative
             valuation, diligence questions and an IC memo.
           </p>
         </section>
@@ -103,11 +103,13 @@ export function ScorecardView({
       )}
       {view.unread.length > 0 ? (
         <section className={s.section} aria-labelledby={id("unread")}>
-          <h2 id={id("unread")}>Material not read</h2>
-          <p className={s.muted}>These files are attached to the order but were not read, so nothing in them counts.</p>
+          <h2 id={id("unread")}>Material not read in full</h2>
+          <p className={s.muted}>
+            These files, or the parts of them listed, are attached to the order but were not read, so nothing in them counts.
+          </p>
           <ul className={s.list}>
             {view.unread.map((f) => (
-              <li key={f.fileId}>
+              <li key={f.id}>
                 <b>{f.fileName}</b>
                 <span className={s.muted}>{f.reason}</span>
               </li>
@@ -578,7 +580,8 @@ function ClaimsRegister({ id, detail, linkCitations }: { id: SectionId; detail: 
       </h2>
       <details className={s.register}>
         <summary>
-          Claims register: {integer(detail.claims.length)} claim{detail.claims.length === 1 ? "" : "s"}, each cited to its file and page
+          Claims register: {integer(detail.claims.length)} claim{detail.claims.length === 1 ? "" : "s"}, each cited to its file and page,
+          sheet or paragraph
         </summary>
         <ul className={s.list}>
           {detail.claims.map((c) => (

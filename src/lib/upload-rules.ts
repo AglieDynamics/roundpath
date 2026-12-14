@@ -93,6 +93,15 @@ export function matchesSignature(contentType: string, head: Uint8Array): boolean
   return check ? check(head) : true;
 }
 
+/**
+ * Whether a stored file's contents match its declared type. `readHead` returns up to the given
+ * number of leading bytes; this asks for as many as the longest signature needs, so callers
+ * never pick the count themselves.
+ */
+export async function storedFileMatchesType(contentType: string, readHead: (bytes: number) => Promise<Uint8Array>): Promise<boolean> {
+  return matchesSignature(contentType, await readHead(SIGNATURE_BYTES));
+}
+
 const MIME_BY_EXTENSION: Record<string, string> = {
   pdf: "application/pdf",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

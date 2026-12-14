@@ -34,8 +34,15 @@ export type SubmitTarget = {
   workspaceId: string;
   investorName: string;
   questions: readonly FormQuestion[];
-  channel: "form" | "api";
-};
+} & (
+  | {
+      channel: "form";
+      /** The form's "share the deck scorecard with the founder" setting as the founder submits: what its consent text told them. */
+      sharesScorecard: boolean;
+    }
+  /** The investor's own form: RoundPath's consent text wasn't shown, so the founder isn't sent the scorecard. */
+  | { channel: "api" }
+);
 
 export type SubmitRequest = {
   fields: ApplicationFields;
@@ -124,6 +131,7 @@ export async function submitApplication(target: SubmitTarget, request: SubmitReq
           validation: checked.checks,
           outOfThesis: checked.outOfThesis,
           duplicateOfId: earlier?.id ?? null,
+          scorecardToFounder: target.channel === "form" && target.sharesScorecard,
           externalRef: request.externalRef,
         })
         .returning({ id: applications.id });

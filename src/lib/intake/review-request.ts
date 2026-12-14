@@ -2,14 +2,15 @@ import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, type Tx } from "@/db";
 import { applications, evaluationOrders, files, orderFiles } from "@/db/schema";
+import type { ApplicationDetailResource, ApplicationReviewResource } from "@/lib/api/schemas";
 import { recordAudit } from "@/lib/audit";
 import { evaluationViewFor, firstDraftAt, type OrderRow } from "@/lib/evaluate/orders";
 import { premiumPriceCents, type GateRow, type ReleasedReview } from "@/lib/evaluate/premium";
 import { gateRows, loadReleasedReview, loadThread, type ThreadMessage } from "@/lib/evaluate/premium-orders";
 import type { EvaluationView } from "@/lib/evaluate/view";
 import { effectivePromise } from "@/lib/review/rules";
-import type { ApplicationRow } from "./applications";
-import { checkReviewRequest } from "./review-rules";
+import { applicationAsResource, findApplication, type ApplicationRow } from "./applications";
+import { checkReviewRequest, REVIEW_UNDER_WAY } from "./review-rules";
 
 /**
  * Human reviews investors request on inbound applications: a Premium order of the
@@ -140,27 +141,12 @@ export async function loadApplicationReview(workspaceId: string, applicationId: 
   return { order, gates, thread, draftedAt, signed: view && review ? { view, review } : null };
 }
 
-// ---------- what webhooks say about it ----------
+// ---------- what the API and webhooks say about it ----------
 
-const UNDER_WAY: ReadonlySet<OrderRow["state"]> = new Set(["ordered", "ai_draft", "in_review", "questions"]);
-
-/** The human review of an application, as the application.scored webhook carries it. */
-export type ApplicationReviewResource = {
-  orderId: string;
-  state: OrderRow["state"];
-  paidAt: string | null;
-  /** The delivery promise with every pause added, while the review runs. */
-  promisedAt: string | null;
-  releasedAt: string | null;
-  /** From the signed scorecard, once released; the score out of 100 as the scorecard shows it. */
-  grade: string | null;
-  score: number | null;
-  recommendation: string | null;
-  /** The partner's verdict at G5, once released. */
-  verdict: string | null;
-};
-
-/** The paid review on the application (`review_order_id`), or null when none was paid for. */
+/**
+ * The paid review on the application (`review_order_id`) as the API and the application.scored
+ * webhook show it, or null when none was paid for.
+ */
 export async function applicationReviewResource(row: ApplicationRow): Promise<ApplicationReviewResource | null> {
   if (!row.reviewOrderId) return null;
   const [order] = await getDb()
@@ -174,7 +160,7 @@ export async function applicationReviewResource(row: ApplicationRow): Promise<Ap
     released ? evaluationViewFor(order.id, { signed: true }) : null,
     released ? loadReleasedReview(order) : null,
   ]);
-  const promise = order.paidAt && UNDER_WAY.has(order.state) ? effectivePromise(order, new Date()) : null;
+  const promise = order.paidAt && REVIEW_UNDER_WAY.has(order.state) ? effectivePromise(order, new Date()) : null;
   return {
     orderId: order.id,
     state: order.state,
@@ -186,4 +172,12 @@ export async function applicationReviewResource(row: ApplicationRow): Promise<Ap
     recommendation: view?.recommendation ?? null,
     verdict: review?.verdict ?? null,
   };
+}
+
+/** One application as GET /v1/applications/{id} shows it: with the human review paid for on it. */
+export async function loadApplicationDetailResource(workspaceId: string, id: string): Promise<ApplicationDetailResource | null> {
+  const row = await findApplication(workspaceId, id);
+  if (!row) return null;
+  const [application, review] = await Promise.all([applicationAsResource(row), applicationReviewResource(row)]);
+  return { ...application, review };
 }

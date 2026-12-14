@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { files } from "@/db/schema";
 import { createUploadUrl, deleteObject, headObject, readHead } from "@/lib/storage";
-import { checkUpload, matchesSignature, UploadRejected, type UploadPurpose } from "@/lib/upload-rules";
+import { checkUpload, storedFileMatchesType, UploadRejected, type UploadPurpose } from "@/lib/upload-rules";
 
 export { UPLOAD_RULES, UploadRejected, type UploadPurpose } from "@/lib/upload-rules";
 
@@ -68,7 +68,7 @@ export async function finishUpload(workspaceId: string, fileId: string): Promise
   if (!head) throw new UploadRejected("The upload didn’t finish. Try again.");
   if (head.size !== file.sizeBytes) await reject("The uploaded file didn’t match what was expected. Try again.");
 
-  if (!matchesSignature(file.contentType, await readHead(file.storageKey, 8))) {
+  if (!(await storedFileMatchesType(file.contentType, (bytes) => readHead(file.storageKey, bytes)))) {
     await reject("That file’s contents don’t match its type. Export it again and upload the new file.");
   }
 

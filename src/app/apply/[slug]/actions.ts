@@ -76,7 +76,13 @@ export async function submitApplicationAction(slug: string, input: ApplyInput): 
     if (!fields.success || !deck || Object.keys(fieldErrors).length > 0) return fail(CHECK_FIELDS, fieldErrors);
 
     const outcome = await submitApplication(
-      { workspaceId: form.workspaceId, investorName: form.investorName, questions: form.questions, channel: "form" },
+      {
+        workspaceId: form.workspaceId,
+        investorName: form.investorName,
+        questions: form.questions,
+        channel: "form",
+        sharesScorecard: form.sharesScorecard,
+      },
       { fields: fields.data, deckFileId: deck.fileId, consentedFields, consentedAt: new Date(), externalRef: null },
       { actorType: "public", actorId: null, ip: clientIp(h), userAgent },
     );

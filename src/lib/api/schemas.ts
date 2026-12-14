@@ -4,6 +4,7 @@
  * three can't drift apart. Pure.
  */
 import { z } from "zod";
+import { RECOMMENDATIONS } from "@/lib/evaluate/engine";
 import { FEATURES, GATES, SIGNALS } from "@/lib/intake/fit-score";
 import { applicationFieldsSchema } from "@/lib/intake/fields";
 import { API_STATUS_TARGETS, APPLICATION_STATUSES, PASS_REASON_MAX, REPLY_MAX } from "@/lib/intake/triage-rules";
@@ -137,6 +138,27 @@ export const applicationSchema = z
     updatedAt: isoDateTime,
   })
   .register(apiRegistry, { id: "Application" });
+
+export const applicationReviewSchema = z
+  .object({
+    orderId: z.uuid(),
+    state: z.enum(ORDER_STATES),
+    paidAt: isoDateTime.nullable(),
+    promisedAt: isoDateTime.nullable().describe("The delivery promise with every pause added, while the review runs."),
+    releasedAt: isoDateTime.nullable(),
+    grade: z.string().nullable().describe("A, B+, B, C or D, from the signed scorecard once released."),
+    score: z.number().int().nullable().describe("Out of 100, as the signed scorecard shows it, once released."),
+    recommendation: z.enum(RECOMMENDATIONS).nullable().describe("The signed scorecard's recommendation, once released."),
+    verdict: z.enum(RECOMMENDATIONS).nullable().describe("The partner's verdict at gate G5, once released."),
+  })
+  .register(apiRegistry, {
+    id: "ApplicationReview",
+    description: "The human review you paid for on an application: RoundPath reviewers check and sign its scorecard.",
+  });
+
+export const applicationDetailSchema = applicationSchema
+  .extend({ review: applicationReviewSchema.nullable().describe("Null when no human review was paid for.") })
+  .register(apiRegistry, { id: "ApplicationDetail", description: "One application with the human review you paid for." });
 
 export const applicationListQuerySchema = pageQuerySchema.extend({
   status: z.enum(APPLICATION_STATUSES).optional(),
@@ -358,6 +380,8 @@ export const companyUpdateListSchema = listOf(companyUpdateSchema, "CompanyUpdat
 export const webhookEndpointListSchema = listOf(webhookEndpointSchema, "WebhookEndpointList");
 
 export type ApplicationResource = z.infer<typeof applicationSchema>;
+export type ApplicationReviewResource = z.infer<typeof applicationReviewSchema>;
+export type ApplicationDetailResource = z.infer<typeof applicationDetailSchema>;
 export type DealResource = z.infer<typeof dealSchema>;
 export type PositionResource = z.infer<typeof positionSchema>;
 export type MarkResource = z.infer<typeof markSchema>;
@@ -384,7 +408,11 @@ const applicationEventData = z.object({ application: applicationSchema });
 export const webhookPayloadSchemas = {
   "application.submitted": eventSchema("application.submitted", applicationEventData, "ApplicationSubmittedEvent"),
   "application.validated": eventSchema("application.validated", applicationEventData, "ApplicationValidatedEvent"),
-  "application.scored": eventSchema("application.scored", applicationEventData, "ApplicationScoredEvent"),
+  "application.scored": eventSchema(
+    "application.scored",
+    applicationEventData.extend({ review: applicationReviewSchema.nullable().describe("Null when no human review was paid for.") }),
+    "ApplicationScoredEvent",
+  ),
   "application.reviewed": eventSchema(
     "application.reviewed",
     applicationEventData.extend({ previousStatus: z.enum(APPLICATION_STATUSES) }),

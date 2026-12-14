@@ -11,6 +11,7 @@ import { TextAreaField } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/States";
 import type { ActionResult } from "@/lib/action-result";
 import type { MaterialContentType } from "@/lib/evaluate/material";
+import { ANSWER_MAX } from "@/lib/evaluate/premium";
 import { UPLOAD_RULES } from "@/lib/upload-rules";
 import s from "./evaluate.module.css";
 import { materialContentType, uploadDirect, type UploadSteps } from "./upload";
@@ -151,7 +152,7 @@ export function AnswerForm(target: AnswerTarget) {
         name="answer"
         rows={5}
         value={body}
-        maxLength={5000}
+        maxLength={ANSWER_MAX}
         hint="Answer every open question here. Attach the evidence the reviewer asked for."
         error={fieldError}
         disabled={pending}

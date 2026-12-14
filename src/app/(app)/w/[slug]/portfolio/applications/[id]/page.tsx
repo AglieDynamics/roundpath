@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { ScorecardView } from "@/components/evaluate/ScorecardView";
 import { FitBreakdownView } from "@/components/intake/triage/FitBreakdownView";
+import { FounderLinkOff } from "@/components/intake/triage/FounderLinkOff";
 import { HumanReviewCard, HumanReviewSection, type ReviewPayment } from "@/components/intake/triage/HumanReview";
 import { ScoringPill } from "@/components/intake/triage/Score";
 import { TriageActions } from "@/components/intake/triage/TriageActions";
@@ -15,23 +16,24 @@ import { ReadOnlyBanner, SoftWall } from "@/components/ui/SoftWall";
 import { PageSkeleton } from "@/components/ui/States";
 import { paymentsReady } from "@/lib/billing/stripe";
 import { canUse, canView } from "@/lib/entitlements";
-import { evaluationViewFor } from "@/lib/evaluate/orders";
-import { listShares } from "@/lib/evaluate/shared-reports";
+import { evaluationViewFor, type OrderRow } from "@/lib/evaluate/orders";
 import { date, dateTime, fileSize, integer, money } from "@/lib/format";
 import { loadApplicationDetail } from "@/lib/intake/applications";
 import { BASE_FIELDS } from "@/lib/intake/fields";
 import { readFitBreakdown } from "@/lib/intake/fit-score";
+import { founderScorecardLink, type FounderLink } from "@/lib/intake/founder-scorecard";
 import { loadPitchForm } from "@/lib/intake/forms";
-import { loadApplicationReview } from "@/lib/intake/review-request";
+import { loadApplicationReview, type ApplicationReview } from "@/lib/intake/review-request";
 import { checkReviewRequest } from "@/lib/intake/review-rules";
 import { APPLICATION_STATUS_LABEL, moreInfoTemplate, passReplyTemplate } from "@/lib/intake/triage-rules";
-import { hasRole, requireWorkspace } from "@/lib/session";
+import { hasRole, requireWorkspace, type WorkspaceContext } from "@/lib/session";
 import { COMPANY_STAGE_LABEL } from "@/lib/taxonomy";
 import {
   answerReviewQuestionsAction,
   beginReviewAnswerUploadAction,
   finishReviewAnswerUploadAction,
   requestReviewAction,
+  turnOffFounderLinkAction,
   withdrawReviewAction,
 } from "./actions";
 
@@ -57,6 +59,40 @@ function paymentReturn(value: string | string[] | undefined): ReviewPayment {
   return value === "success" || value === "canceled" ? value : null;
 }
 
+/** The person who requested the review, or a workspace owner, may withdraw it. */
+function mayManageReview(ctx: WorkspaceContext, order: OrderRow): boolean {
+  return hasRole(ctx, "member") && (hasRole(ctx, "owner") || order.orderedBy === ctx.user.id);
+}
+
+/** The paid review below the application, with the actions bound to it. */
+function PaidReview({ ctx, slug, applicationId, review }: { ctx: WorkspaceContext; slug: string; applicationId: string; review: ApplicationReview }) {
+  return (
+    <HumanReviewSection
+      review={review}
+      canAct={hasRole(ctx, "member")}
+      canManage={mayManageReview(ctx, review.order)}
+      withdraw={withdrawReviewAction.bind(null, slug, applicationId)}
+      answerActions={{
+        answer: answerReviewQuestionsAction.bind(null, slug, applicationId),
+        beginUpload: beginReviewAnswerUploadAction.bind(null, slug, applicationId),
+        finishUpload: finishReviewAnswerUploadAction.bind(null, slug, applicationId),
+      }}
+    />
+  );
+}
+
+/** What the scorecard card says about the founder's link: when it was sent, how often opened, or that it is off. */
+function FounderLinkStatus({ link, current }: { link: FounderLink; current: boolean }) {
+  if (link.revokedAt) return <p className={s.muted}>{`Shared with the founder ${date(link.createdAt)}; the link is turned off.`}</p>;
+  const opened = `opened ${integer(link.views)} ${link.views === 1 ? "time" : "times"}`;
+  return (
+    <p className={s.muted}>
+      {`Shared with the founder ${date(link.createdAt)}, ${opened}. They see the scorecard only`}
+      {current ? "." : ", as it was then: rescoring doesn’t send them another."}
+    </p>
+  );
+}
+
 async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/portfolio/applications/[id]">) {
   const [{ slug, id }, query] = await Promise.all([params, searchParams]);
   const ctx = await requireWorkspace(slug);
@@ -64,9 +100,12 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
   const base = `/w/${slug}/portfolio/applications`;
 
   if (!canView(ctx.access, "portfolio")) {
+    // A review the workspace paid for stays reachable on any plan: it was bought per order.
+    const review = await loadApplicationReview(ctx.workspace.id, id);
+    const paid = review?.order.paidAt ? review : null;
     return (
-      <>
-        <PageHeader title="Application" />
+      <Stack>
+        <PageHeader title={paid ? paid.order.companyName : "Application"} />
         <SoftWall
           ctx={ctx}
           feature="portfolio"
@@ -75,11 +114,16 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
           preview={
             <div className={s.preview}>
               <b>{ctx.workspace.name}</b>
-              <p className={s.muted}>Founder answers, deck, validation results and fit breakdown.</p>
+              <p className={s.muted}>
+                {paid
+                  ? "Founder answers, deck, validation results and fit breakdown. The human review you paid for stays open below."
+                  : "Founder answers, deck, validation results and fit breakdown."}
+              </p>
             </div>
           }
         />
-      </>
+        {paid ? <PaidReview ctx={ctx} slug={slug} applicationId={id} review={paid} /> : null}
+      </Stack>
     );
   }
 
@@ -91,11 +135,7 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
   if (!detail) notFound();
   const { application: app, deck, order, duplicateOf } = detail;
   const scorecardReady = order !== null && SCORECARD_READY.has(order.state);
-  const [scorecard, shares] = await Promise.all([
-    scorecardReady ? evaluationViewFor(order.id) : null,
-    scorecardReady ? listShares(order.id, ctx.workspace.id) : [],
-  ]);
-  const founderShare = shares.find((share) => share.raiseInvestorId === null && share.recipientLabel === app.founderEmail) ?? null;
+  const [scorecard, founderLink] = await Promise.all([scorecardReady ? evaluationViewFor(order.id) : null, founderScorecardLink(app)]);
   const breakdown = readFitBreakdown(app.fitBreakdown);
   const questionLabel = new Map((form?.questions ?? []).map((q) => [q.id, q.label]));
   const answers = Object.entries(app.answers);
@@ -103,7 +143,7 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
   const canDecide = canUse(ctx.access, "portfolio") && hasRole(ctx, "member");
   const canAct = hasRole(ctx, "member");
   const reviewOrder = review?.order ?? null;
-  const canManageReview = canAct && reviewOrder !== null && (hasRole(ctx, "owner") || reviewOrder.orderedBy === ctx.user.id);
+  const canManageReview = reviewOrder !== null && mayManageReview(ctx, reviewOrder);
   const reviewCheck = checkReviewRequest({
     scoringStatus: app.scoringStatus,
     scorecardState: order?.state ?? null,
@@ -115,7 +155,6 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
     : !canUse(ctx.access, "portfolio")
       ? "The workspace is read-only, so a review can’t be ordered."
       : null;
-  const withdrawReview = withdrawReviewAction.bind(null, slug, app.id);
 
   return (
     <Stack>
@@ -233,34 +272,35 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
           </Card>
 
           <Card title="Scorecard">
-            {order ? (
-              <Stack tight>
-                <p>{review?.signed ? <Pill tone="ok">Reviewed by RoundPath</Pill> : ORDER_STATE_LABEL[order.state]}</p>
-                {review?.signed ? (
-                  <a href="#human-review">Read the signed scorecard</a>
-                ) : scorecard ? (
-                  <a href="#scorecard">Read the scorecard</a>
-                ) : (
-                  <p className={`${s.muted} num`}>Evaluate Pro order {order.id}</p>
-                )}
-                {order.state === "failed" && order.failureReason ? <p className={s.muted}>{order.failureReason}</p> : null}
-                {founderShare ? (
-                  <p className={s.muted}>
-                    {founderShare.revokedAt
-                      ? `Shared with the founder ${date(founderShare.createdAt)}; the link is turned off.`
-                      : `Shared with the founder ${date(founderShare.createdAt)}, opened ${integer(founderShare.views)} ${founderShare.views === 1 ? "time" : "times"}. They see the scorecard only.`}
-                  </p>
-                ) : null}
-              </Stack>
-            ) : (
-              <p className={s.muted}>
-                {app.scoringStatus === "failed"
-                  ? (app.scoringError ?? "Scoring failed. Score it again to retry.")
-                  : deck
-                    ? "The scorecard is ordered as soon as scoring starts, and is ready within ten minutes."
-                    : "Without a deck there is no scorecard."}
-              </p>
-            )}
+            <Stack tight>
+              {order ? (
+                <>
+                  <p>{review?.signed ? <Pill tone="ok">Reviewed by RoundPath</Pill> : ORDER_STATE_LABEL[order.state]}</p>
+                  {review?.signed ? (
+                    <a href="#human-review">Read the signed scorecard</a>
+                  ) : scorecard ? (
+                    <a href="#scorecard">Read the scorecard</a>
+                  ) : (
+                    <p className={`${s.muted} num`}>Evaluate Pro order {order.id}</p>
+                  )}
+                  {order.state === "failed" && order.failureReason ? <p className={s.muted}>{order.failureReason}</p> : null}
+                </>
+              ) : (
+                <p className={s.muted}>
+                  {app.scoringStatus === "failed"
+                    ? (app.scoringError ?? "Scoring failed. Score it again to retry.")
+                    : deck
+                      ? "The scorecard is ordered as soon as scoring starts, and is ready within ten minutes."
+                      : "Without a deck there is no scorecard."}
+                </p>
+              )}
+              {founderLink ? <FounderLinkStatus link={founderLink} current={founderLink.orderId === order?.id} /> : null}
+              {founderLink && !founderLink.revokedAt && canAct ? (
+                <div>
+                  <FounderLinkOff founderName={app.founderName} turnOff={turnOffFounderLinkAction.bind(null, slug, app.id)} />
+                </div>
+              ) : null}
+            </Stack>
           </Card>
 
           <Card title="Human review">
@@ -273,7 +313,7 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
               orderLocked={orderLocked}
               canManage={canManageReview}
               pay={requestReviewAction.bind(null, slug, app.id)}
-              withdraw={withdrawReview}
+              withdraw={withdrawReviewAction.bind(null, slug, app.id)}
             />
           </Card>
 
@@ -298,19 +338,7 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
         </div>
       </div>
 
-      {review && review.order.paidAt ? (
-        <HumanReviewSection
-          review={review}
-          canAct={canAct}
-          canManage={canManageReview}
-          withdraw={withdrawReview}
-          answerActions={{
-            answer: answerReviewQuestionsAction.bind(null, slug, app.id),
-            beginUpload: beginReviewAnswerUploadAction.bind(null, slug, app.id),
-            finishUpload: finishReviewAnswerUploadAction.bind(null, slug, app.id),
-          }}
-        />
-      ) : null}
+      {review && review.order.paidAt ? <PaidReview ctx={ctx} slug={slug} applicationId={app.id} review={review} /> : null}
 
       {scorecard ? (
         review?.signed ? (

@@ -19,7 +19,7 @@ import { loadThesisForIntake } from "./thesis";
  * thesis, then orders an Evaluate Pro scorecard of the deck from the Evaluate pipeline (an
  * evaluation order plus an "evaluation.draft" job). When the draft finishes, the Evaluate
  * draft job calls afterEvaluationDraft, which marks the application scored or failed and,
- * when the form says so, shares the scorecard with the founder.
+ * when the founder was told at submission they'd get it, shares the scorecard with them.
  */
 
 export const SCORE_JOB = "intake.score";
@@ -130,8 +130,9 @@ export async function scoreApplication(applicationId: string): Promise<void> {
  * Called by the Evaluate pipeline after each evaluation draft. For an order that is an
  * application's scorecard (its current one, not a human review the investor requested),
  * marks the application scored, or failed with the order's reason, sends the
- * application.scored webhook and, once scored, shares the scorecard with the founder when the
- * pitch form says so. Safe to call again: the founder gets one link and one email.
+ * application.scored webhook and, once scored, shares the scorecard with the founder when they
+ * were told they'd get it. Safe to call again, and after a rescore: the founder gets one link
+ * and one email per application.
  */
 export async function afterEvaluationDraft(orderId: string): Promise<void> {
   const db = getDb();

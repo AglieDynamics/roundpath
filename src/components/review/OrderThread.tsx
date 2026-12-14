@@ -3,23 +3,21 @@ import { dateTime, fileSize } from "@/lib/format";
 import type { ThreadMessage } from "@/lib/review/orders";
 import r from "./review.module.css";
 
-const ROLE = { reviewer: "Reviewer", system: "RoundPath" } as const;
+const ROLE: Record<ThreadMessage["author"], string> = { founder: "Founder", investor: "Investor", reviewer: "Reviewer", system: "RoundPath" };
 
 /**
  * The order thread as the customer also sees it: questions, answers and send-back notes.
- * Answers come from the customer's side (stored as "founder" messages), labelled for who they are.
+ * Answers are the founder's on their own order, the investor's on a review they requested.
  */
 export function OrderThread({ messages, customer }: { messages: readonly ThreadMessage[]; customer: "founder" | "investor" }) {
-  const customerLabel = customer === "investor" ? "Investor" : "Founder";
-  const label = (author: ThreadMessage["author"]) => (author === "founder" || author === "investor" ? customerLabel : ROLE[author]);
   if (messages.length === 0) return <p className={r.muted}>{`No messages yet. Questions to the ${customer} and send-back notes show here.`}</p>;
   return (
     <ol className={r.thread}>
       {messages.map((m) => (
         <li key={m.id} className={r.message} data-author={m.author}>
           <div className={r.messageMeta}>
-            <b>{m.author === "system" ? ROLE.system : (m.authorName ?? label(m.author))}</b>
-            {m.author !== "system" ? <span>{label(m.author)}</span> : null}
+            <b>{m.author === "system" ? ROLE.system : (m.authorName ?? ROLE[m.author])}</b>
+            {m.author !== "system" ? <span>{ROLE[m.author]}</span> : null}
             {m.gate ? <Pill>{m.gate}</Pill> : null}
             <span className="num">{dateTime(m.createdAt)}</span>
             {m.isQuestion ? (

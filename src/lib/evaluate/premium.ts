@@ -2,9 +2,10 @@
  * Premium orders as the customer sees them (the founder who ordered, or the investor who asked
  * for a review of an inbound application): the price by stage, where the order is followed,
  * whether it still waits for payment, its steps, its six review gates (by role until release,
- * with the signers' names after), what a withdrawal refunds and what a free re-review may
- * change. Pure: safe for client and server.
+ * with the signers' names after), what a withdrawal refunds, what an answer to the reviewers
+ * may hold and what a free re-review may change. Pure: safe for client and server.
  */
+import { z } from "zod";
 import { PREMIUM_REVIEW_PRICES } from "@/lib/plans";
 import {
   GATE_ORDER,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/review/rules";
 import { COMPANY_STAGE_LABEL, STAFF_ROLE_LABEL, type CompanyStage, type GateId } from "@/lib/taxonomy";
 import { dateTime } from "@/lib/format";
+import { UPLOAD_RULES } from "@/lib/upload-rules";
 import { RECOMMENDATION_LABEL, RECOMMENDATIONS, type InputStage, type Recommendation } from "./engine";
 import { inputStageFor } from "./inputs";
 import { AI_DRAFT_TARGET_MINUTES, type OrderSource } from "./tiers";
@@ -72,6 +74,30 @@ export function withdrawalTerms(order: { priceCents: number; paidAt: Date | null
   if (order.paidAt === null || order.priceCents === 0) return { kind: "cancel" };
   return { kind: "refund", refundCents: withdrawalRefundCents(order.priceCents, g1Signed), share: g1Signed ? "half" : "full" };
 }
+
+/** What the customer confirms when withdrawing: the refund they were shown. */
+export const withdrawInputSchema = z.object({ expectedRefundCents: z.number().int().nonnegative() });
+
+// ---------- answers to reviewer questions ----------
+
+export const ANSWER_MAX = 5000;
+export const MAX_ANSWER_FILES = 10;
+const EVIDENCE = UPLOAD_RULES.order_input;
+
+/** An evidence file the customer is about to upload with an answer. */
+export const beginAnswerSchema = z.object({
+  filename: z.string().trim().min(1, "Choose a file").max(200),
+  contentType: z.enum(EVIDENCE.types, `Use ${EVIDENCE.label}.`),
+  sizeBytes: z.number().int().positive().max(EVIDENCE.maxBytes, `That file is too large. Use ${EVIDENCE.label}.`),
+});
+
+/** An answer to the reviewers' open questions: text, evidence files or both. */
+export const answerSchema = z
+  .object({
+    body: z.string().trim().max(ANSWER_MAX, `Keep the answer under ${ANSWER_MAX.toLocaleString("en-GB")} characters`),
+    fileIds: z.array(z.uuid()).max(MAX_ANSWER_FILES, `Attach up to ${MAX_ANSWER_FILES} files`),
+  })
+  .refine((a) => a.body.length > 0 || a.fileIds.length > 0, { message: "Write an answer or attach a file", path: ["body"] });
 
 // ---------- re-review ----------
 

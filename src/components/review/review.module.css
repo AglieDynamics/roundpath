@@ -541,7 +541,8 @@
   border: 1px solid var(--line);
   background: var(--card);
 }
-.message[data-author="founder"] {
+.message[data-author="founder"],
+.message[data-author="investor"] {
   background: color-mix(in srgb, var(--acc) 6%, var(--card));
   border-color: color-mix(in srgb, var(--acc) 30%, var(--line));
 }

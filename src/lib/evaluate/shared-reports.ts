@@ -58,7 +58,8 @@ export type ShareSummary = {
   lastViewedAt: Date | null;
 };
 
-async function viewStats(shareIds: readonly string[]): Promise<Map<string, { views: number; lastViewedAt: Date | null }>> {
+/** How often each link was opened and when last, by share id. */
+export async function viewStats(shareIds: readonly string[]): Promise<Map<string, { views: number; lastViewedAt: Date | null }>> {
   if (shareIds.length === 0) return new Map();
   const rows = await getDb()
     .select({ id: sharedReportViews.sharedReportId, views: count(), lastViewedAt: max(sharedReportViews.viewedAt) })
@@ -208,18 +209,25 @@ export async function revokeShare(workspaceId: string, shareId: string, userId: 
 
 export type RecipientShare = { id: string; slug: string; created: boolean };
 
+export type RecipientShareRequest = {
+  /** Names the recipient outside the raise board, e.g. the founder's email. */
+  recipientLabel: string;
+  /**
+   * Whether a new link may be made, checked in the transaction after the order is locked and
+   * only when there is no live link yet; lock what it reads, so its answer holds until commit.
+   */
+  mayCreate: (tx: Tx) => Promise<boolean>;
+  /** Runs inside the transaction that makes the link, so whatever announces it (an email job) exists exactly when the link does. */
+  onCreated: (tx: Tx, share: { id: string; slug: string }) => Promise<void>;
+};
+
 /**
- * The live link to an order's report for one recipient outside the raise board, named by
- * `recipientLabel`: made once, then returned as it is (concurrent calls serialise on the
- * order). `onCreated` runs inside the transaction that makes the link, so whatever announces
- * it (an email job) exists exactly when the link does. Made by the system, not a member, and
- * audited. Null when the order's report can't be shared.
+ * The live link to an order's report for one recipient outside the raise board: made once,
+ * then returned as it is (concurrent calls serialise on the order). Made by the system, not a
+ * member, and audited. Null when the order's report can't be shared or `mayCreate` refuses.
  */
-export async function shareWithRecipient(
-  order: OrderRow,
-  recipientLabel: string,
-  onCreated: (tx: Tx, share: { id: string; slug: string }) => Promise<void>,
-): Promise<RecipientShare | null> {
+export async function shareWithRecipient(order: OrderRow, request: RecipientShareRequest): Promise<RecipientShare | null> {
+  const { recipientLabel } = request;
   const kind = sharedReportKind(order);
   if (!kind) return null;
   const content = await loadReportContent(order);
@@ -247,6 +255,7 @@ export async function shareWithRecipient(
       )
       .limit(1);
     if (live) return { ...live, created: false };
+    if (!(await request.mayCreate(tx))) return null;
 
     const [share] = await tx
       .insert(sharedReports)
@@ -264,7 +273,7 @@ export async function shareWithRecipient(
       },
       tx,
     );
-    await onCreated(tx, share);
+    await request.onCreated(tx, share);
     return { ...share, created: true };
   });
 }

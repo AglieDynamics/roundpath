@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db";
 import { applications, deals } from "@/db/schema";
 import { auditAs, type Actor } from "@/lib/api/actor";
+import { enqueueHubspotDealSync } from "@/lib/integrations/hubspot/jobs";
 import { enqueueJob } from "@/lib/jobs/queue";
 import type { DealStage } from "@/lib/taxonomy";
 import { emitWebhookEvent } from "@/lib/webhooks/emit";
@@ -13,8 +14,8 @@ import { DEAL_STAGE_FOR_STATUS, canMoveTo, dealNotesFromApplication, type Applic
 /**
  * Triage decisions on pitch applications, shared by the Applications page and the API. A
  * decision changes the application's status, keeps its deal in the pipeline in step (moving to
- * screening creates the deal), emails the founder when there is a message, and sends the
- * application.reviewed and deal.stage_changed webhooks.
+ * screening creates the deal), emails the founder when there is a message, sends the
+ * application.reviewed and deal.stage_changed webhooks, and queues the deal's HubSpot sync.
  */
 
 export type ReviewInput = {
@@ -176,6 +177,9 @@ export async function reviewApplication(
     application: await applicationAsResource(app),
     previousStatus: outcome.previous,
   });
-  if (outcome.deal) await emitDealStageChanged(workspace.id, outcome.deal.dealId, outcome.deal.from);
+  if (outcome.deal) {
+    await emitDealStageChanged(workspace.id, outcome.deal.dealId, outcome.deal.from);
+    await enqueueHubspotDealSync(workspace.id, outcome.deal.dealId);
+  }
   return result;
 }

@@ -10,19 +10,21 @@ import { recordAudit } from "@/lib/audit";
 import { getStripe, paymentsReady } from "@/lib/billing/stripe";
 import { canView } from "@/lib/entitlements";
 import type { OrderRow } from "@/lib/evaluate/orders";
-import type { WithdrawalTerms } from "@/lib/evaluate/premium";
-import { ANSWER_MAX, answerOrderQuestions, MAX_ANSWER_FILES } from "@/lib/evaluate/premium-orders";
+import { answerSchema, beginAnswerSchema, withdrawInputSchema, type WithdrawalTerms } from "@/lib/evaluate/premium";
+import { answerOrderQuestions } from "@/lib/evaluate/premium-orders";
 import { checkoutForOrder, withdrawPremiumOrder } from "@/lib/evaluate/premium-payment";
 import { REVIEW_PAYMENTS_NOT_READY } from "@/lib/evaluate/tiers";
-import { beginUpload, finishUpload, UPLOAD_RULES } from "@/lib/files";
+import { beginUpload, finishUpload } from "@/lib/files";
+import { turnOffFounderScorecard } from "@/lib/intake/founder-scorecard";
 import { latestReviewOrder, openReviewOrder } from "@/lib/intake/review-request";
 import { authorizeWorkspace, hasRole, type WorkspaceContext } from "@/lib/session";
 
 /**
  * The human review an investor requests on an application: paying for it by card, answering
- * the reviewers' questions and withdrawing it. Requesting needs Portfolio with full access;
- * once paid, members can still answer and withdraw in a read-only workspace, as founders can
- * on their own Premium orders.
+ * the reviewers' questions and withdrawing it; and the founder's scorecard link. Requesting
+ * needs Portfolio with full access. A paid review is bought per order outside the plan, so
+ * members can answer and withdraw it whatever the plan mode, as founders can on their own
+ * Premium orders.
  */
 
 const NOT_FOUND = "This application no longer exists.";
@@ -30,15 +32,17 @@ const NO_REVIEW = "There’s no human review on this application.";
 const idSchema = z.uuid();
 
 /**
- * A member of the investor workspace acting on the application's latest requested review.
- * Null when the application or the review isn't there, or the workspace can't see Portfolio.
+ * A member of the investor workspace acting on the application's latest requested review:
+ * one that was paid for, whatever the plan mode, or an unpaid one while the workspace can see
+ * Portfolio. Null when the application or the review isn't there.
  */
 async function reviewOrder(slug: string, applicationId: string): Promise<{ ctx: WorkspaceContext; order: OrderRow } | null> {
   const ctx = await authorizeWorkspace(slug);
   const id = idSchema.safeParse(applicationId);
-  if (ctx.workspace.kind !== "investor" || !canView(ctx.access, "portfolio") || !id.success) return null;
+  if (ctx.workspace.kind !== "investor" || !id.success) return null;
   const order = await latestReviewOrder(ctx.workspace.id, id.data);
-  return order ? { ctx, order } : null;
+  if (!order || (order.paidAt === null && !canView(ctx.access, "portfolio"))) return null;
+  return { ctx, order };
 }
 
 /**
@@ -59,6 +63,7 @@ export async function requestReviewAction(slug: string, applicationId: string): 
     if (start.created) refresh();
     const checkout = await checkoutForOrder(stripe, { order: start.order, workspace: ctx.workspace, email: ctx.user.email });
     if (checkout.status === "paid") return fail("Your payment went through. We’re confirming it with the bank; this page updates in a moment.");
+    if (checkout.status === "closed") return fail("This review was cancelled. Refresh the page to request a new one.");
     await recordAudit({
       workspaceId: ctx.workspace.id,
       actorType: "user",
@@ -74,8 +79,6 @@ export async function requestReviewAction(slug: string, applicationId: string): 
   }
 }
 
-const withdrawSchema = z.object({ expectedRefundCents: z.number().int().nonnegative() });
-
 /**
  * Withdraws the review: cancels it while unpaid, or refunds in full before G1 is signed and
  * half after, by the rules founders' Premium orders follow. The person who requested it or a
@@ -84,12 +87,12 @@ const withdrawSchema = z.object({ expectedRefundCents: z.number().int().nonnegat
 export async function withdrawReviewAction(
   slug: string,
   applicationId: string,
-  input: z.input<typeof withdrawSchema>,
+  input: z.input<typeof withdrawInputSchema>,
 ): Promise<ActionResult<WithdrawalTerms>> {
   try {
     const found = await reviewOrder(slug, applicationId);
     if (!found) return fail(NO_REVIEW);
-    const parsed = withdrawSchema.safeParse(input);
+    const parsed = withdrawInputSchema.safeParse(input);
     if (!parsed.success) return fail("Open the withdrawal again and confirm.");
     const { ctx, order } = found;
     if (!hasRole(ctx, "owner") && order.orderedBy !== ctx.user.id) {
@@ -106,7 +109,6 @@ export async function withdrawReviewAction(
 
 // ---------- answers to reviewer questions ----------
 
-const RULE = UPLOAD_RULES.order_input;
 const NO_OPEN_QUESTION = "There’s no open question on this review any more.";
 
 /** Answers and their uploads are only taken while a reviewer question is open. */
@@ -114,12 +116,6 @@ async function reviewWithQuestions(slug: string, applicationId: string) {
   const found = await reviewOrder(slug, applicationId);
   return found?.order.state === "questions" ? found : null;
 }
-
-const beginAnswerSchema = z.object({
-  filename: z.string().trim().min(1, "Choose a file").max(200),
-  contentType: z.enum(RULE.types, `Use ${RULE.label}.`),
-  sizeBytes: z.number().int().positive().max(RULE.maxBytes, `That file is too large. Use ${RULE.label}.`),
-});
 
 /** Registers a pending evidence file for an answer and returns the presigned URL to upload it to. */
 export async function beginReviewAnswerUploadAction(
@@ -160,13 +156,6 @@ export async function finishReviewAnswerUploadAction(slug: string, applicationId
   }
 }
 
-const answerSchema = z
-  .object({
-    body: z.string().trim().max(ANSWER_MAX, `Keep the answer under ${ANSWER_MAX.toLocaleString("en-GB")} characters`),
-    fileIds: z.array(z.uuid()).max(MAX_ANSWER_FILES, `Attach up to ${MAX_ANSWER_FILES} files`),
-  })
-  .refine((a) => a.body.length > 0 || a.fileIds.length > 0, { message: "Write an answer or attach a file", path: ["body"] });
-
 /**
  * Answers the reviewers' open questions from the application page: the answer goes into the
  * order thread, the paused clock restarts and the reviewer holding the open gate is told.
@@ -198,6 +187,25 @@ export async function answerReviewQuestionsAction(
       if (ready.length !== fileIds.length) return fail("Some uploads didn’t finish. Remove them and upload again.");
     }
     if (!(await answerOrderQuestions(order, { userId: ctx.user.id }, { body: parsed.data.body, fileIds }))) return fail(NO_OPEN_QUESTION);
+    refresh();
+    return ok(null);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+// ---------- the founder's scorecard link ----------
+
+/**
+ * Turns off the link the founder was sent to their deck scorecard, and stops any later one (a
+ * rescore sends none). Any member, whatever the plan mode: it only takes access away.
+ */
+export async function turnOffFounderLinkAction(slug: string, applicationId: string): Promise<ActionResult> {
+  try {
+    const ctx = await authorizeWorkspace(slug);
+    const id = idSchema.safeParse(applicationId);
+    if (ctx.workspace.kind !== "investor" || !id.success) return fail(NOT_FOUND);
+    if (!(await turnOffFounderScorecard(ctx.workspace.id, id.data, ctx.user.id))) return fail("The founder’s link is already turned off.");
     refresh();
     return ok(null);
   } catch (error) {

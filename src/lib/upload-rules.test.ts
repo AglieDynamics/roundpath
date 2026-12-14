@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptFor, checkUpload, contentTypeOf, matchesSignature, SIGNATURE_BYTES, UploadRejected } from "./upload-rules";
+import { acceptFor, checkUpload, contentTypeOf, matchesSignature, SIGNATURE_BYTES, storedFileMatchesType, UploadRejected } from "./upload-rules";
 
 const bytes = (s: string | number[]) => (typeof s === "string" ? new TextEncoder().encode(s) : Uint8Array.from(s));
 
@@ -46,6 +46,22 @@ describe("matchesSignature", () => {
   });
   it("lets types without a known signature through", () => {
     expect(matchesSignature("text/csv", bytes("a,b,c\n"))).toBe(true);
+  });
+});
+
+describe("storedFileMatchesType", () => {
+  // A complete 1×1 lossless WebP image. Its form type sits at bytes 8 to 11, past the first 8.
+  const webp = Uint8Array.from(Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64"));
+  /** Storage's ranged read of an uploaded file: up to the bytes asked for. */
+  const stored = (file: Uint8Array) => async (count: number) => file.subarray(0, count);
+
+  it("reads enough of an uploaded WebP logo to recognise it", async () => {
+    await expect(storedFileMatchesType("image/webp", stored(webp))).resolves.toBe(true);
+  });
+
+  it("rejects an upload whose contents don't match its declared type", async () => {
+    await expect(storedFileMatchesType("image/png", stored(webp))).resolves.toBe(false);
+    await expect(storedFileMatchesType("image/webp", stored(bytes("<svg xmlns=\"http://www.w3.org/2000/svg\">")))).resolves.toBe(false);
   });
 });
 

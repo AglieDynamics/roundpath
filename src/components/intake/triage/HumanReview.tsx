@@ -16,7 +16,7 @@ import { isG1Signed, questionCounts } from "@/lib/evaluate/premium-orders";
 import { REVIEW_PAYMENTS_NOT_READY, type OrderState } from "@/lib/evaluate/tiers";
 import { date, dateTime, moneyExact } from "@/lib/format";
 import type { ApplicationReview } from "@/lib/intake/review-request";
-import type { ReviewRequestCheck } from "@/lib/intake/review-rules";
+import { REVIEW_UNDER_WAY, type ReviewRequestCheck } from "@/lib/intake/review-rules";
 import { canWithdraw, effectivePromise, LATE_REFUND_SHARE, promiseBusinessDays, slaStatus } from "@/lib/review/rules";
 import type { CompanyStage } from "@/lib/taxonomy";
 import s from "./triage.module.css";
@@ -43,6 +43,13 @@ const STATE: Record<OrderState, { label: string; tone: Tone }> = {
 
 const IN_REVIEW: ReadonlySet<OrderState> = new Set(["ai_draft", "in_review", "questions"]);
 const money = (cents: number, currency: string) => moneyExact(cents / 100, currency);
+
+/** When the last review was withdrawn and what came back, or that it was cancelled before payment. */
+function withdrawnSummary(order: OrderRow): string {
+  if (!order.paidAt) return `The last review was cancelled ${date(order.withdrawnAt)}, before payment.`;
+  const refund = order.refundCents > 0 ? `, with ${money(order.refundCents, order.currency)} refunded` : "";
+  return `The last review was withdrawn ${date(order.withdrawnAt)}${refund}.`;
+}
 
 type CardProps = {
   stage: CompanyStage;
@@ -99,13 +106,7 @@ export function HumanReviewCard({ stage, review, check, payment, paymentsReady, 
           <span className="num">{money(price, "EUR")}</span> for this stage, plus VAT where it applies, paid by card. Withdraw for a full
           refund before the first gate is signed, half after; {Math.round(LATE_REFUND_SHARE * 100)}% back if it’s late.
         </p>
-        {order?.state === "withdrawn" ? (
-          <p className={s.muted}>
-            {order.paidAt
-              ? `The last review was withdrawn ${date(order.withdrawnAt)}${order.refundCents > 0 ? `, with ${money(order.refundCents, order.currency)} refunded` : ""}.`
-              : `The last review was cancelled ${date(order.withdrawnAt)}, before payment.`}
-          </p>
-        ) : null}
+        {order?.state === "withdrawn" ? <p className={s.muted}>{withdrawnSummary(order)}</p> : null}
         {!paymentsReady ? (
           <>
             <div>
@@ -130,6 +131,26 @@ export function HumanReviewCard({ stage, review, check, payment, paymentsReady, 
 
   if (!order) return <p className={s.muted}>{check.reason}</p>;
   const state = STATE[order.state];
+  if (order.state === "withdrawn") {
+    // Withdrawn, and a new review can't be ordered yet: say what happened and why not.
+    return (
+      <Stack tight>
+        <p>
+          <Pill tone={state.tone}>{state.label}</Pill>
+        </p>
+        <p className={s.muted}>
+          {withdrawnSummary(order)}
+          {order.refundReason ? ` ${order.refundReason}` : ""}
+        </p>
+        <p className={s.muted}>{check.reason}</p>
+        {order.paidAt ? (
+          <p>
+            <a href="#human-review">See the withdrawn review</a>
+          </p>
+        ) : null}
+      </Stack>
+    );
+  }
   return (
     <Stack tight>
       <p>
@@ -165,7 +186,7 @@ type SectionProps = {
 export function HumanReviewSection({ review, canAct, canManage, withdraw, answerActions }: SectionProps) {
   const { order, gates, thread, draftedAt, signed } = review;
   const now = new Date();
-  const underWay = IN_REVIEW.has(order.state) || order.state === "ordered";
+  const underWay = REVIEW_UNDER_WAY.has(order.state);
   const clock = { promisedAt: order.promisedAt, pausedMs: order.pausedMs, clockPausedAt: order.clockPausedAt };
   const promise = underWay ? effectivePromise(clock, now) : null;
   const gateViews = founderGates(gates);
