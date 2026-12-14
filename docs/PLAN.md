@@ -75,19 +75,37 @@ auth rate limits and security headers added.
   limit, OpenAPI 3.1 at `/api/v1/openapi.json`, developer docs in settings. Signed
   webhooks for applications, deal stage changes, marks and founder updates, retried for
   24 hours.
+- Premium evaluations, founder side: card payment through Stripe Checkout, delivery
+  promise with a clock that pauses on reviewer questions, gate timeline by role, answers
+  with files, withdrawal and late-delivery refunds, one free re-review, signed reports,
+  shared `/r` links with view logs and a `/verify` page (SHA-256 of the signed report).
+- Premium review console at `/review` for RoundPath's roster (`pnpm review:add` for the
+  first lead): queue by promise with SLA colours, six gates with checklists, evidence,
+  overrides and send-backs, questions to the founder, release, blind quality sampling,
+  SLA emails to leads. Shared rules in `src/lib/review/rules.ts`.
+- LP side (Investor Fund): LPs and commitments, capital calls and distributions per LP,
+  capital accounts, quarterly letters and capital account statements (templates, frozen
+  archive, PDF, send log), LP portal by invite, co-invest offers with soft commitments.
 
 ## Next
 
-1. Premium evaluation orders: payment, named reviewer roster, gates G1–G6 with the
-   operating rules, questions thread with clock pause, release, shared reports and the
-   `/verify/[id]` page, quality sampling. Shared reports also give inbound founders their
-   scorecard when the investor allows it (`pitch_forms.share_scorecard_with_founder`; the
-   settings toggle comes back with this).
-2. LP side: capital calls and distributions per LP, quarterly letters and capital account
-   statements (template editor, PDF archive, send log), LP portal, co-invest.
-3. Production: storage bucket (EU) with CORS, email provider with the domain verified,
-   Stripe keys, Claude API key, app secrets on Vercel, migrations and the investor
-   directory loaded into Neon, a job runner every minute, then merge to main.
+1. Remaining product features:
+   - Inbound founders see their scorecard when the investor allows it
+     (`pitch_forms.share_scorecard_with_founder`), using shared reports.
+   - Investors flag an application for human review: the Premium gates on an inbound
+     scorecard (needs a price and payment decision).
+   - Outreach sync from Gmail and Outlook (the landing page promises it; only manual
+     logging exists). Needs Google and Microsoft OAuth app review.
+   - Sign in with Google and Microsoft (SSO in the spec); two-factor is done.
+   - Outcomes feeding the Matching Engine's response and intent layers (4 and 5).
+   - HubSpot connector; Zapier works through webhooks and the API until a Zapier app is
+     published.
+   - Pitch form logo upload; reading XLSX and DOCX in Evaluate.
+2. Production: storage bucket (EU) with CORS, email provider with the domain verified,
+   Stripe keys and webhook (subscriptions and Checkout events), Claude API key, app
+   secrets on Vercel, migrations 0000–0009 and the investor directory loaded into Neon, a
+   job runner every minute, the first reviewer lead, a browser QA pass of the new pages,
+   then merge to main.
 
 ## Known gaps
 
@@ -100,6 +118,13 @@ auth rate limits and security headers added.
 - No live Claude evaluation has run yet: the pipeline is unit-tested without the network.
 - Pitch forms take an accent colour but no logo: there is no public image upload purpose.
 - The data room watermark deters casual sharing; a determined viewer can still capture the screen.
+- Stripe payments and refunds are built against the SDK and unit-tested, not yet run
+  against Stripe: test with test keys and `stripe listen --forward-to
+  localhost:3000/api/stripe/webhook`.
+- The second partner's blind read hides the released grade on the quality page only; the
+  order page still shows it.
+- `/verify/{id}` still shows signers and dates after the founder turns a link off (by
+  design; it shows no report content).
 
 ## Plan catalogue (placeholder prices from the spec)
 
