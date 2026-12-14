@@ -112,11 +112,11 @@ export default function Home() {
               <ul className={s.heroFacts}>
                 <li>
                   <b>18,554</b>
-                  <span>investors in the graph</span>
+                  <span>investors</span>
                 </li>
                 <li>
-                  <b>6</b>
-                  <span>signed human review gates</span>
+                  <b>80+</b>
+                  <span>countries</span>
                 </li>
                 <li>
                   <b>8</b>
@@ -126,10 +126,10 @@ export default function Home() {
             </div>
             <div className={s.heroShot}>
               <Image
-                src="/img/hero-laptop.png"
-                alt="RoundPath on a laptop: Match ranking investors for a seed round, with the workspace and matching engine screens behind it"
-                width={1748}
-                height={1730}
+                src="/img/hero-mockup.png"
+                alt="A laptop with three RoundPath screens floating above it, the front one showing Match with 84 strong investor matches for a seed round."
+                width={2400}
+                height={1600}
                 sizes="(max-width: 980px) 92vw, 600px"
                 loading="eager"
                 fetchPriority="high"
