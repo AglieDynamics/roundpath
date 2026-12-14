@@ -6,7 +6,8 @@ import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import s from "./app.module.css";
 
-export function UserMenu({ name, email }: { name: string; email: string }) {
+/** The account menu; `isStaff` adds the RoundPath review console for reviewers on the roster. */
+export function UserMenu({ name, email, isStaff = false }: { name: string; email: string; isStaff?: boolean }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const initials =
@@ -32,6 +33,7 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
         </div>
         <div className={s.divider} />
         <Link href="/account">Your account</Link>
+        {isStaff ? <Link href="/review">Review queue</Link> : null}
         <Link href="/onboarding">New workspace</Link>
         <button
           type="button"

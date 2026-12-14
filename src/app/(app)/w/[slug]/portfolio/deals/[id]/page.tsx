@@ -12,11 +12,12 @@ import { IcMemoEditor } from "@/components/portfolio/deals/IcMemoEditor";
 import { PortfolioWall } from "@/components/portfolio/deals/PortfolioWall";
 import s from "@/components/portfolio/deals/deals.module.css";
 import { listingDeckHref } from "@/components/portfolio/sourcing/ListingCard";
+import { ButtonLink } from "@/components/ui/Button";
 import { Card, PageHeader } from "@/components/ui/Layout";
 import { ReadOnlyBanner } from "@/components/ui/SoftWall";
 import { PageSkeleton } from "@/components/ui/States";
 import { displayHost } from "@/lib/directory/types";
-import { canView } from "@/lib/entitlements";
+import { canUse, canView } from "@/lib/entitlements";
 import { date, money } from "@/lib/format";
 import { listMembers } from "@/lib/members/membership";
 import {
@@ -87,7 +88,18 @@ async function DealPage({ params }: { params: Promise<{ slug: string; id: string
             </span>
           ) : undefined
         }
-        actions={canEdit ? <DeleteDeal slug={slug} dealId={deal.id} companyName={deal.companyName} /> : null}
+        actions={
+          canEdit ? (
+            <>
+              {canUse(ctx.access, "lp_reporting") ? (
+                <ButtonLink href={`/w/${slug}/portfolio/coinvest/new?deal=${deal.id}`} variant="secondary">
+                  Share for co-invest
+                </ButtonLink>
+              ) : null}
+              <DeleteDeal slug={slug} dealId={deal.id} companyName={deal.companyName} />
+            </>
+          ) : null
+        }
       />
       <div className={s.column2}>
         <ReadOnlyBanner ctx={ctx} feature="portfolio" />

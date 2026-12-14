@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { PLANS } from "@/lib/plans";
-import { listWorkspaces, requireWorkspace } from "@/lib/session";
+import { getStaffRole, listWorkspaces, requireWorkspace } from "@/lib/session";
 import { NavTabs, type NavItem } from "./NavTabs";
 import { UserMenu } from "./UserMenu";
 import s from "./app.module.css";
@@ -29,13 +29,16 @@ function navFor(slug: string, kind: "founder" | "investor"): NavItem[] {
     { href: `${base}/portfolio/companies`, label: "Companies" },
     { href: `${base}/portfolio/positions`, label: "Positions" },
     { href: `${base}/portfolio/fund`, label: "Fund" },
+    { href: `${base}/portfolio/lps`, label: "LPs" },
+    { href: `${base}/portfolio/reports`, label: "LP reports" },
+    { href: `${base}/portfolio/coinvest`, label: "Co-invest" },
     { href: `${base}/settings`, label: "Settings" },
   ];
 }
 
 export async function WorkspaceTopbar({ slug }: { slug: string }) {
   const ctx = await requireWorkspace(slug);
-  const workspaces = await listWorkspaces(ctx.user.id);
+  const [workspaces, staff] = await Promise.all([listWorkspaces(ctx.user.id), getStaffRole(ctx.user.id)]);
   const { access, workspace } = ctx;
 
   const planLabel =
@@ -76,7 +79,7 @@ export async function WorkspaceTopbar({ slug }: { slug: string }) {
           <i aria-hidden="true" />
           <span className={s.planLabel}>{planLabel}</span>
         </Link>
-        <UserMenu name={ctx.user.name} email={ctx.user.email} />
+        <UserMenu name={ctx.user.name} email={ctx.user.email} isStaff={staff !== null} />
       </div>
     </div>
   );
