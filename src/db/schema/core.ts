@@ -29,23 +29,29 @@ import {
 } from "./enums";
 
 /** A workspace is one founder team (Raise CRM) or one investor team (Portfolio). */
-export const workspaces = pgTable("workspaces", {
-  id: id(),
-  name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
-  kind: workspaceKind("kind").notNull(),
-  /** Directory record this investor workspace manages (thesis edits update it). */
-  directoryInvestorId: text("directory_investor_id"),
-  /** Sandbox workspaces hold sample data for API integration work; never billed. */
-  sandboxOf: uuid("sandbox_of"),
-  brandColor: text("brand_color"),
-  logoFileId: uuid("logo_file_id"),
-  createdBy: text("created_by")
-    .notNull()
-    .references(() => user.id),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const workspaces = pgTable(
+  "workspaces",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    kind: workspaceKind("kind").notNull(),
+    /** Directory record this investor workspace manages (thesis edits update it). */
+    directoryInvestorId: text("directory_investor_id"),
+    /** Sandbox workspaces hold sample data for API integration work; never billed. */
+    sandboxOf: uuid("sandbox_of"),
+    brandColor: text("brand_color"),
+    logoFileId: uuid("logo_file_id"),
+    /** Who created it; null once that person has deleted their account. */
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    // One workspace manages a given directory record.
+    uniqueIndex("workspaces_directory_investor_idx").on(t.directoryInvestorId).where(sql`${t.directoryInvestorId} is not null`),
+  ],
+);
 
 export const workspaceMembers = pgTable(
   "workspace_members",
@@ -72,9 +78,8 @@ export const workspaceInvites = pgTable(
     email: text("email").notNull(),
     role: memberRole("role").notNull(),
     tokenHash: text("token_hash").notNull().unique(),
-    invitedBy: text("invited_by")
-      .notNull()
-      .references(() => user.id),
+    /** Null once the inviter has deleted their account. */
+    invitedBy: text("invited_by").references(() => user.id, { onDelete: "set null" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     createdAt: createdAt(),

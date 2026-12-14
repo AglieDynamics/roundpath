@@ -113,7 +113,7 @@ export const staffRole = pgEnum("staff_role", [
   "valuation_lead",
   "partner",
 ]);
-export const messageAuthor = pgEnum("message_author", ["founder", "reviewer", "system"]);
+export const messageAuthor = pgEnum("message_author", ["founder", "investor", "reviewer", "system"]);
 
 export const instrument = pgEnum("instrument", ["equity", "safe", "convertible", "token", "other"]);
 export const markMethod = pgEnum("mark_method", [

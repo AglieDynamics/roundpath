@@ -516,6 +516,11 @@ export const applications = pgTable(
     reviewRequested: boolean("review_requested").notNull().default(false),
     /** The Premium review order when the investor asked RoundPath reviewers to sign the scorecard. */
     reviewOrderId: uuid("review_order_id"),
+    /**
+     * Whether the founder was told, when applying, that they'd receive their deck scorecard
+     * (the form's setting then). Only these founders are sent it.
+     */
+    scorecardToFounder: boolean("scorecard_to_founder").notNull().default(false),
     passReason: text("pass_reason"),
     dealId: uuid("deal_id"),
     /** Founder's RoundPath workspace when they applied while signed in. */

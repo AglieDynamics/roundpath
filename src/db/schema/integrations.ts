@@ -25,6 +25,11 @@ export const integrationConnections = pgTable(
     /** The connected account as the provider names it (mailbox address, HubSpot portal id). */
     accountId: text("account_id").notNull(),
     accountLabel: text("account_label"),
+    /**
+     * Mailboxes only: the investor contact addresses the mailbox owner confirmed for logging.
+     * Sync matches only these, so a teammate can't point the mailbox at someone else.
+     */
+    matchAddresses: text("match_addresses").array().notNull().default([]),
     scopes: text("scopes").array().notNull().default([]),
     accessTokenEnc: text("access_token_enc").notNull(),
     refreshTokenEnc: text("refresh_token_enc"),

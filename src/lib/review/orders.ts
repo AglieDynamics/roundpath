@@ -277,7 +277,7 @@ export async function orderFilesById(workspaceId: string, ids: readonly string[]
 
 export type ThreadMessage = {
   id: string;
-  author: "founder" | "reviewer" | "system";
+  author: "founder" | "investor" | "reviewer" | "system";
   authorName: string | null;
   body: string;
   gate: GateId | null;

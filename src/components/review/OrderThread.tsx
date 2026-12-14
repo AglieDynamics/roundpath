@@ -11,7 +11,7 @@ const ROLE = { reviewer: "Reviewer", system: "RoundPath" } as const;
  */
 export function OrderThread({ messages, customer }: { messages: readonly ThreadMessage[]; customer: "founder" | "investor" }) {
   const customerLabel = customer === "investor" ? "Investor" : "Founder";
-  const label = (author: ThreadMessage["author"]) => (author === "founder" ? customerLabel : ROLE[author]);
+  const label = (author: ThreadMessage["author"]) => (author === "founder" || author === "investor" ? customerLabel : ROLE[author]);
   if (messages.length === 0) return <p className={r.muted}>{`No messages yet. Questions to the ${customer} and send-back notes show here.`}</p>;
   return (
     <ol className={r.thread}>

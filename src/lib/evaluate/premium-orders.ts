@@ -62,8 +62,8 @@ export type ThreadFile = { id: string; name: string };
 
 export type ThreadMessage = {
   id: string;
-  author: "founder" | "reviewer" | "system";
-  /** Founders by name; reviewers by the role holding the gate, never by name. */
+  author: "founder" | "investor" | "reviewer" | "system";
+  /** Customers (founder or investor) by name; reviewers by the role holding the gate, never by name. */
   authorLabel: string;
   body: string;
   files: ThreadFile[];
@@ -101,7 +101,7 @@ export async function loadThread(orderId: string, workspaceId: string): Promise<
   return rows.map(({ message: m, authorName }) => ({
     id: m.id,
     author: m.author,
-    authorLabel: m.author === "founder" ? (authorName ?? "Your team") : m.author === "reviewer" ? reviewerLabel(m.gate) : "RoundPath",
+    authorLabel: m.author === "founder" || m.author === "investor" ? (authorName ?? "Your team") : m.author === "reviewer" ? reviewerLabel(m.gate) : "RoundPath",
     body: m.body,
     files: m.fileIds.flatMap((id) => {
       const name = names.get(id);

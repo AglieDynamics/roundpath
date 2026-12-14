@@ -95,9 +95,15 @@ export const outcomes = pgTable(
     matchScore: integer("match_score"),
     /** Hash of the originating record so the same event is never counted twice. */
     dedupeHash: text("dedupe_hash").notNull().unique(),
+    /**
+     * Keyed pseudonym (HMAC) of the independent party that recorded the outcome, distinct per
+     * investor: counts distinct parties for the evidence threshold without revealing them.
+     */
+    contributorKey: text("contributor_key"),
+    /** The day the event happened. */
     createdAt: createdAt(),
   },
-  (t) => [index("outcomes_investor_idx").on(t.investorId)],
+  (t) => [index("outcomes_investor_idx").on(t.investorId, t.kind, t.createdAt)],
 );
 
 /** A person's saved investors (Free: 25). */
