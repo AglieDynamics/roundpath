@@ -22,11 +22,16 @@ export type MailMessage = {
 /** Raise board investors by contact email. Rows sharing an address keep their given order. */
 export type ContactIndex = ReadonlyMap<string, readonly string[]>;
 
-export function indexContacts(rows: readonly { id: string; contactEmail: string | null }[]): ContactIndex {
+/**
+ * The investors a mailbox may match, by address: only addresses its owner confirmed, since
+ * any member can type a contact email on the board.
+ */
+export function indexContacts(rows: readonly { id: string; contactEmail: string | null }[], confirmed: readonly string[]): ContactIndex {
+  const allowed = new Set(confirmed);
   const index = new Map<string, string[]>();
   for (const row of rows) {
     const email = normalizeEmail(row.contactEmail);
-    if (!email) continue;
+    if (!email || !allowed.has(email)) continue;
     const ids = index.get(email);
     if (ids) ids.push(row.id);
     else index.set(email, [row.id]);

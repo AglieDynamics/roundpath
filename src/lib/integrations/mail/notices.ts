@@ -51,7 +51,10 @@ export function connectionsNotice(query: ConnectionsQuery): ConnectionsNotice | 
 
   if (isOneOf(CONNECT_ERRORS, query.error)) return { tone: "error", text: connectErrorText(query.error, mailbox) };
   if (query.connected && isMailProvider(query.connected)) {
-    return { tone: "ok", text: `${mailbox} is connected. The first sync looks back 90 days and runs in the background.` };
+    return {
+      tone: "ok",
+      text: `${mailbox} is connected. Tick the investors it should log below; for each one you tick, it looks back 90 days in the background.`,
+    };
   }
   if (query.disconnected && isMailProvider(query.disconnected)) {
     if (query.revoke === "revoked") return { tone: "ok", text: `${mailbox} is disconnected and its access is revoked.` };

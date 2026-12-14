@@ -1,5 +1,5 @@
 import "server-only";
-import { and, countDistinct, eq, sql } from "drizzle-orm";
+import { and, countDistinct, eq, inArray, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import type { z } from "zod";
 import { getDb, type Tx } from "@/db";
@@ -11,7 +11,7 @@ import { decrypt, encrypt } from "@/lib/crypto";
 import { canUse } from "@/lib/entitlements";
 import { clientIp } from "@/lib/http";
 import { AuthorizationError, authorizeWorkspace, type WorkspaceContext } from "@/lib/session";
-import { hubspotApi, refreshAccessToken, type HubspotRequest } from "./api";
+import { hubspotApi, refreshAccessToken, revokeRefreshToken, type HubspotRequest } from "./api";
 import { dealRecordUrl, hubspotPaths } from "./config";
 import { HubspotError, needsReconnect } from "./errors";
 import { accountInfoFrom, readAccountInfo, readSyncSettings, toDealPipelines, withAccountInfo, withSyncSettings, type DealPipeline, type SyncSettings } from "./mapping";
@@ -39,13 +39,26 @@ const AUDIT = {
   settings: "hubspot.settings_change",
 } as const;
 
+type SettingsAuthorization = { ctx: WorkspaceContext; actor: Actor & { actorId: string } };
+
+async function settingsActor(ctx: WorkspaceContext): Promise<SettingsAuthorization> {
+  const h = await headers();
+  return { ctx, actor: { actorType: "user", actorId: ctx.user.id, ip: clientIp(h), userAgent: h.get("user-agent") } };
+}
+
 /** Owner of an Investor Fund (API) investor workspace that isn't a sandbox, plus the audit actor. */
-export async function authorizeHubspotSettings(slug: string): Promise<{ ctx: WorkspaceContext; actor: Actor & { actorId: string } }> {
+export async function authorizeHubspotSettings(slug: string): Promise<SettingsAuthorization> {
   const ctx = await authorizeWorkspace(slug, { role: "owner", feature: "api" });
   if (ctx.workspace.kind !== "investor") throw new AuthorizationError("HubSpot connects to investor workspaces.");
   if (await sandboxOwner(ctx.workspace.id)) throw new AuthorizationError("Connect HubSpot from the main workspace, not its sandbox.");
-  const h = await headers();
-  return { ctx, actor: { actorType: "user", actorId: ctx.user.id, ip: clientIp(h), userAgent: h.get("user-agent") } };
+  return settingsActor(ctx);
+}
+
+/** Any owner of an investor workspace, on any plan, so access can always be withdrawn. */
+export async function authorizeHubspotDisconnect(slug: string): Promise<SettingsAuthorization> {
+  const ctx = await authorizeWorkspace(slug, { role: "owner" });
+  if (ctx.workspace.kind !== "investor") throw new AuthorizationError("HubSpot connects to investor workspaces.");
+  return settingsActor(ctx);
 }
 
 /** Jobs check the plan again: syncing stops when the workspace loses the API feature. */
@@ -162,21 +175,66 @@ export async function saveHubspotConnection(input: {
   });
 }
 
-/** Removes the connection and RoundPath's record of what it synced. Data in HubSpot stays. */
-export async function deleteHubspotConnection(workspaceId: string, actor: Actor): Promise<boolean> {
-  return getDb().transaction(async (tx) => {
-    const [removed] = await tx
+/**
+ * Revokes the connection's refresh token at HubSpot, ending RoundPath's access to the account.
+ * Best-effort, since the connection is deleted either way: false when HubSpot didn't confirm,
+ * and the owner can still uninstall the app in HubSpot.
+ */
+export async function revokeHubspotGrant(connection: Pick<HubspotConnection, "id" | "refreshTokenEnc">): Promise<boolean> {
+  if (!connection.refreshTokenEnc) return false;
+  try {
+    await revokeRefreshToken(decrypt(connection.refreshTokenEnc));
+    return true;
+  } catch (error) {
+    // A HubSpot refusal is reported through the result; anything else is a fault worth a log line.
+    if (!(error instanceof HubspotError)) console.error("A HubSpot grant could not be revoked", { connectionId: connection.id }, error);
+    return false;
+  }
+}
+
+/**
+ * Revokes the access, then removes the connection and RoundPath's record of what it synced.
+ * Data in HubSpot stays. Null when there was no connection.
+ */
+export async function deleteHubspotConnection(workspaceId: string, actor: Actor): Promise<{ revoked: boolean } | null> {
+  const connection = await findHubspotConnection(workspaceId);
+  if (!connection) return null;
+  const revoked = await revokeHubspotGrant(connection);
+  const removed = await getDb().transaction(async (tx) => {
+    const [row] = await tx
       .delete(integrationConnections)
-      .where(and(eq(integrationConnections.workspaceId, workspaceId), eq(integrationConnections.provider, PROVIDER)))
+      .where(eq(integrationConnections.id, connection.id))
       .returning({ id: integrationConnections.id, accountId: integrationConnections.accountId });
-    if (!removed) return false;
+    if (!row) return false;
     await auditAs(
       actor,
-      { workspaceId, action: AUDIT.disconnect, targetType: "integration_connection", targetId: removed.id, meta: { provider: PROVIDER, portalId: removed.accountId } },
+      {
+        workspaceId,
+        action: AUDIT.disconnect,
+        targetType: "integration_connection",
+        targetId: row.id,
+        meta: { provider: PROVIDER, portalId: row.accountId, revoked },
+      },
       tx,
     );
     return true;
   });
+  return removed ? { revoked } : null;
+}
+
+/** Before workspaces are deleted: revokes their HubSpot grants. Returns how many HubSpot confirmed. */
+export async function revokeHubspotGrants(workspaceIds: readonly string[]): Promise<{ revoked: number; notConfirmed: number }> {
+  const tally = { revoked: 0, notConfirmed: 0 };
+  if (workspaceIds.length === 0) return tally;
+  const rows = await getDb()
+    .select({ id: integrationConnections.id, refreshTokenEnc: integrationConnections.refreshTokenEnc })
+    .from(integrationConnections)
+    .where(and(inArray(integrationConnections.workspaceId, [...workspaceIds]), eq(integrationConnections.provider, PROVIDER)));
+  for (const row of rows) {
+    if (await revokeHubspotGrant(row)) tally.revoked += 1;
+    else tally.notConfirmed += 1;
+  }
+  return tally;
 }
 
 /** Saves the pipeline and stage mapping. Runs inside the caller's transaction. */

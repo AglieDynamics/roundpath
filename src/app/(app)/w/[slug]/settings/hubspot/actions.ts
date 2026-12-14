@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { fail, ok, toActionError, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import {
+  authorizeHubspotDisconnect,
   authorizeHubspotSettings,
   countDeals,
   deleteHubspotConnection,
@@ -73,13 +74,17 @@ export async function saveHubspotSettingsAction(slug: string, input: HubspotSett
   }
 }
 
-/** Stops syncing and forgets what was synced. Everything already in HubSpot stays there. */
-export async function disconnectHubspotAction(slug: string): Promise<ActionResult> {
+/**
+ * Revokes RoundPath's access, stops syncing and forgets what was synced. Everything already in
+ * HubSpot stays there. Any owner may do this, on any plan, so access can always be withdrawn.
+ */
+export async function disconnectHubspotAction(slug: string): Promise<ActionResult<{ revoked: boolean }>> {
   try {
-    const { ctx, actor } = await authorizeHubspotSettings(slug);
-    if (!(await deleteHubspotConnection(ctx.workspace.id, actor))) return fail(NOT_CONNECTED);
+    const { ctx, actor } = await authorizeHubspotDisconnect(slug);
+    const result = await deleteHubspotConnection(ctx.workspace.id, actor);
+    if (!result) return fail(NOT_CONNECTED);
     refresh();
-    return ok(null);
+    return ok(result);
   } catch (error) {
     return problem(error);
   }

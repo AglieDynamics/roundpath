@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/db";
 import { integrationConnections, outreach, raiseInvestors, subscriptions, workspaceMembers, workspaces } from "@/db/schema";
@@ -9,6 +9,7 @@ import { graphDeltaPage } from "@/lib/integrations/microsoft";
 import {
   advanceCursor,
   mailboxColumns,
+  MailboxGone,
   markNeedsReconnect,
   recordSyncProblem,
   recordSyncSuccess,
@@ -26,11 +27,12 @@ import { MAIL_PROVIDERS, MAILBOX_LABEL, OUTREACH_SOURCE } from "./providers";
 import { enqueueMailSync, enqueueMailSyncContinuation } from "./sync-queue";
 
 /**
- * Mailbox sync: logs emails with raise board investors as outreach. Each run reads a bounded
- * number of messages from where the last one stopped (Gmail history, Graph delta), inserts one
- * outreach row per matched message and moves the stored cursor forward page by page, so a
- * crash or a retry repeats at most one page and the unique (workspace, source, external id)
- * index drops the repeats. A first sync looks back 90 days.
+ * Mailbox sync: logs emails with raise board investors as outreach, for the contact addresses
+ * the mailbox's owner confirmed. Each run reads a bounded number of messages from where the
+ * last one stopped (Gmail history, Graph delta), inserts one outreach row per message and
+ * matched investor, and moves the stored cursor forward page by page, so a crash or a retry
+ * repeats at most one page and the unique (workspace, source, external id, investor) index
+ * drops the repeats. A first sync looks back 90 days.
  */
 
 export const LOOKBACK_DAYS = 90;
@@ -104,8 +106,8 @@ async function logMessages(sync: SyncContext, messages: readonly (MailMessage | 
       : [],
   );
   if (rows.length === 0) return;
-  // With the index on (workspace, source, external id), a message to several investors on the
-  // board is kept once, on the first match (sender, then To, then Cc).
+  // One row per message and investor: a message to several investors on the board shows on each
+  // card, and the unique index drops a row a retried page inserts again.
   await getDb()
     .insert(outreach)
     .values(rows)
@@ -139,7 +141,7 @@ async function syncGmail(sync: SyncContext): Promise<boolean> {
   if (!cursor) {
     // Note the history id before walking back, so mail that arrives meanwhile is read from history later.
     const profile = await sync.session.run((token) => gmailProfile(token));
-    // With no contact emails on the board nothing can match, so there is nothing to walk back through.
+    // With no confirmed investor addresses nothing can match, so there is nothing to walk back through.
     cursor =
       sync.contacts.size === 0
         ? { phase: "history", historyId: profile.historyId }
@@ -179,7 +181,7 @@ async function syncGmail(sync: SyncContext): Promise<boolean> {
         }
         throw error;
       }
-      // With no contact emails on the board nothing can match, so the messages aren't read.
+      // With no confirmed investor addresses nothing can match, so the messages aren't read.
       const ids = sync.contacts.size === 0 ? [] : addedMessageIds(page);
       await logMessages(sync, await gmailMessages(sync, ids));
       budget -= Math.max(ids.length, 1);
@@ -248,14 +250,14 @@ async function loadConnection(connectionId: string) {
   return row ?? null;
 }
 
-async function loadContacts(workspaceId: string): Promise<ContactIndex> {
+/** The board's investors whose contact address the mailbox's owner confirmed. */
+async function loadContacts(connection: MailboxConnection): Promise<ContactIndex> {
+  if (connection.matchAddresses.length === 0) return new Map();
   const rows = await getDb()
     .select({ id: raiseInvestors.id, contactEmail: raiseInvestors.contactEmail })
     .from(raiseInvestors)
-    .where(and(eq(raiseInvestors.workspaceId, workspaceId), isNotNull(raiseInvestors.contactEmail)))
-    // Where two rounds list the same investor, the newer card gets the email.
-    .orderBy(desc(raiseInvestors.createdAt));
-  return indexContacts(rows);
+    .where(and(eq(raiseInvestors.workspaceId, connection.workspaceId), isNotNull(raiseInvestors.contactEmail)));
+  return indexContacts(rows, connection.matchAddresses);
 }
 
 /** One run of the "mail.sync" job for a connection. */
@@ -279,7 +281,7 @@ export async function syncMailbox(connectionId: string): Promise<void> {
 
   const sync: SyncContext = {
     connection,
-    contacts: await loadContacts(connection.workspaceId),
+    contacts: await loadContacts(connection),
     session: tokenSession(connection),
     cursor: connection.syncCursor,
   };
@@ -287,7 +289,7 @@ export async function syncMailbox(connectionId: string): Promise<void> {
   try {
     more = provider === "google" ? await syncGmail(sync) : await syncOutlook(sync);
   } catch (error) {
-    if (error instanceof CursorTaken) return;
+    if (error instanceof CursorTaken || error instanceof MailboxGone) return;
     if (!(error instanceof ProviderError)) throw error;
     if (needsReconnect(error.failure)) {
       await markNeedsReconnect(connection.id, syncErrorMessage(error.failure, mailbox));

@@ -60,19 +60,21 @@ export type AccountDeletionPlan = {
 
 /**
  * What deleting an account does. Workspaces with no other member go with it; shared ones are
- * left, which needs another owner there. An API sandbox follows the workspace it belongs to,
- * whose owners manage it, so it never needs an owner of its own.
+ * left, which needs another owner there. API sandboxes are left out: a sandbox is deleted with
+ * the workspace it belongs to, whose owners manage it, and its members are a copy taken when it
+ * was made, so being its only member says nothing about who still uses it.
  */
 export function planAccountDeletion(input: { isReviewer: boolean; workspaces: readonly WorkspaceFacts[] }): AccountDeletionPlan {
   const plan: AccountDeletionPlan = { remove: [], leave: [], blockers: input.isReviewer ? [{ reason: "reviewer" }] : [] };
   for (const workspace of input.workspaces) {
+    if (workspace.sandboxOf !== null) continue;
     if (workspace.memberCount <= 1) {
       plan.remove.push(ref(workspace));
       if (workspace.premiumInProgress > 0) plan.blockers.push({ reason: "premium_in_progress", workspace: ref(workspace) });
       continue;
     }
     plan.leave.push(ref(workspace));
-    if (workspace.role === "owner" && workspace.ownerCount <= 1 && workspace.sandboxOf === null) {
+    if (workspace.role === "owner" && workspace.ownerCount <= 1) {
       plan.blockers.push({ reason: "only_owner", workspace: ref(workspace) });
     }
   }

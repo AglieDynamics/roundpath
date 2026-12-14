@@ -28,19 +28,38 @@ const detailsSchema = z.object({
   notes: optionalText(5000),
 });
 
-/** Saves an investor's contact, amounts, next step, pass reason and notes. */
+/**
+ * Saves an investor's contact, amounts, next step, pass reason and notes. A changed contact
+ * email is audited: connected mailboxes log mail with it only once their owners confirm it.
+ */
 export async function updateInvestorAction(slug: string, id: string, formData: FormData): Promise<ActionResult> {
   const parsed = detailsSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail("Check the highlighted fields.", zodFieldErrors(parsed.error));
   if (!z.uuid().safeParse(id).success) return fail(GONE);
   try {
     const ctx = await authorizeWorkspace(slug, FEATURE);
-    const updated = await getDb()
-      .update(raiseInvestors)
-      .set(parsed.data)
-      .where(and(eq(raiseInvestors.id, id), eq(raiseInvestors.workspaceId, ctx.workspace.id)))
-      .returning({ id: raiseInvestors.id });
-    if (updated.length === 0) return fail(GONE);
+    const saved = await getDb().transaction(async (tx) => {
+      const scope = and(eq(raiseInvestors.id, id), eq(raiseInvestors.workspaceId, ctx.workspace.id));
+      const [before] = await tx.select({ contactEmail: raiseInvestors.contactEmail }).from(raiseInvestors).where(scope).for("update");
+      if (!before) return false;
+      await tx.update(raiseInvestors).set(parsed.data).where(scope);
+      if (before.contactEmail !== parsed.data.contactEmail) {
+        await recordAudit(
+          {
+            workspaceId: ctx.workspace.id,
+            actorType: "user",
+            actorId: ctx.user.id,
+            action: "raise_investor.contact_email_change",
+            targetType: "raise_investor",
+            targetId: id,
+            meta: { from: before.contactEmail, to: parsed.data.contactEmail },
+          },
+          tx,
+        );
+      }
+      return true;
+    });
+    if (!saved) return fail(GONE);
     refresh();
     return ok(null);
   } catch (error) {

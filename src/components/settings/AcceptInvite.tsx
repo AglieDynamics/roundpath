@@ -30,8 +30,11 @@ export function AcceptInviteButton({ token, workspaceName }: { token: string; wo
   );
 }
 
-/** Signs out and returns to sign-in, so the invite can be opened with the invited email. */
-export function SwitchAccountButton({ next }: { next: string }) {
+/**
+ * Signs out and returns to sign-in, then to `next`: to open an invite with the invited email,
+ * or to sign in again before a change that needs a recent sign-in.
+ */
+export function SwitchAccountButton({ next, label = "Sign in with another email" }: { next: string; label?: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +60,7 @@ export function SwitchAccountButton({ next }: { next: string }) {
   return (
     <span className={s.actionWrap}>
       <Button disabled={pending} aria-busy={pending} onClick={switchAccount}>
-        {pending ? "Signing out…" : "Sign in with another email"}
+        {pending ? "Signing out…" : label}
       </Button>
       {error ? (
         <span className={s.actionError} role="alert">

@@ -68,13 +68,18 @@ describe("account deletion", () => {
     expect(plan.blockers).toEqual([{ reason: "only_owner", workspace: { id: "w1", name: "Acme", slug: "acme" } }]);
   });
 
-  it("lets the only owner of a shared API sandbox go, since its workspace’s owners manage it", () => {
+  it("leaves API sandboxes out: each goes with the workspace it belongs to", () => {
     const plan = planAccountDeletion({
       isReviewer: false,
-      workspaces: [workspace({ sandboxOf: "parent", memberCount: 2, ownerCount: 1 })],
+      workspaces: [
+        workspace({ id: "parent", name: "Fund", slug: "fund", memberCount: 2, ownerCount: 2 }),
+        workspace({ id: "sole-sandbox", sandboxOf: "parent", memberCount: 1, ownerCount: 1 }),
+        workspace({ id: "shared-sandbox", sandboxOf: "parent", memberCount: 2, ownerCount: 1 }),
+      ],
     });
+    expect(plan.remove).toEqual([]);
+    expect(plan.leave.map((w) => w.id)).toEqual(["parent"]);
     expect(plan.blockers).toEqual([]);
-    expect(plan.leave.map((w) => w.id)).toEqual(["w1"]);
   });
 
   it("refuses while a workspace it would delete has a Premium review under way", () => {

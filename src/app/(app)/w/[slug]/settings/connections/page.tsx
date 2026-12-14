@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { MailboxPanel, MailboxPrivacy } from "@/components/integrations/mail/MailboxPanel";
+import { ConnectedMailbox, MailboxPanel, MailboxPrivacy } from "@/components/integrations/mail/MailboxPanel";
+import { MatchAddresses } from "@/components/integrations/mail/MatchAddresses";
 import { RaiseWall } from "@/components/raise/pipeline/RaiseWall";
 import { PageHeader, Stack } from "@/components/ui/Layout";
 import { ReadOnlyBanner } from "@/components/ui/SoftWall";
 import { Alert, PageSkeleton } from "@/components/ui/States";
 import { canUse, canView } from "@/lib/entitlements";
 import { configuredMailProviders } from "@/lib/integrations/mail/clients";
-import { countInvestorEmails, findMailbox } from "@/lib/integrations/mail/connections";
+import { findMailbox, loadBoardAddresses } from "@/lib/integrations/mail/connections";
 import { connectionsNotice } from "@/lib/integrations/mail/notices";
 import { hasRole, requireWorkspace } from "@/lib/session";
 
@@ -24,20 +25,23 @@ async function Connections({ params, searchParams }: Pick<PageProps<"/w/[slug]/s
   const query = await searchParams;
   const ctx = await requireWorkspace(slug);
   if (ctx.workspace.kind !== "founder") notFound();
+  const mailbox = await findMailbox(ctx.workspace.id, ctx.user.id);
   if (!canView(ctx.access, "raise_crm")) {
     return (
-      <>
+      <Stack>
         <PageHeader title={TITLE} description={DESCRIPTION} />
+        {/* Disconnecting never depends on the plan. */}
+        {mailbox ? <ConnectedMailbox slug={slug} mailbox={mailbox} canConnect={false} /> : null}
         <RaiseWall
           ctx={ctx}
           title="Log investor emails automatically"
           description="Connect Gmail or Outlook and every email with an investor on your board lands on their card, with its date and subject."
         />
-      </>
+      </Stack>
     );
   }
 
-  const [mailbox, investorEmails] = await Promise.all([findMailbox(ctx.workspace.id, ctx.user.id), countInvestorEmails(ctx.workspace.id)]);
+  const addresses = mailbox ? await loadBoardAddresses(ctx.workspace.id, mailbox.matchAddresses) : null;
   const isMember = hasRole(ctx, "member");
   const canConnect = isMember && canUse(ctx.access, "raise_crm");
   const notice = connectionsNotice({
@@ -54,13 +58,8 @@ async function Connections({ params, searchParams }: Pick<PageProps<"/w/[slug]/s
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       <ReadOnlyBanner ctx={ctx} feature="raise_crm" />
       {isMember ? null : <Alert>Viewers can’t connect a mailbox. Ask the workspace owner for member access.</Alert>}
-      <MailboxPanel
-        slug={slug}
-        mailbox={mailbox}
-        providers={configuredMailProviders()}
-        canConnect={canConnect}
-        investorEmails={investorEmails}
-      />
+      <MailboxPanel slug={slug} mailbox={mailbox} providers={configuredMailProviders()} canConnect={canConnect} />
+      {addresses ? <MatchAddresses slug={slug} addresses={addresses} canAdd={canConnect} /> : null}
       <MailboxPrivacy />
     </Stack>
   );

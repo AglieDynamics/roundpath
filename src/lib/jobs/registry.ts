@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { accountJobHandlers } from "@/lib/account/jobs";
 import { sendEmail } from "@/lib/email";
 import { evaluationJobHandlers } from "@/lib/evaluate/jobs";
 import { premiumJobHandlers } from "@/lib/evaluate/premium-jobs";
@@ -41,4 +42,5 @@ export const jobRegistry: JobRegistry = {
   ...hubspotJobHandlers,
   ...mailJobHandlers,
   ...outcomeJobHandlers,
+  ...accountJobHandlers,
 };

@@ -20,7 +20,14 @@ import {
  * the user, workspace, role and plan through here; nothing else reads the session.
  */
 
-export type CurrentUser = { id: string; name: string; email: string; twoFactorEnabled: boolean };
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  twoFactorEnabled: boolean;
+  /** When the current session began, for actions that need a recent sign-in. */
+  signedInAt: Date;
+};
 export type MemberRole = "owner" | "member" | "viewer";
 export type WorkspaceSummary = { id: string; name: string; slug: string; kind: WorkspaceKind };
 export type WorkspaceContext = {
@@ -46,7 +53,13 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const result = await getAuth().api.getSession({ headers: requestHeaders });
   if (!result) return null;
   const u = result.user;
-  return { id: u.id, name: u.name, email: u.email, twoFactorEnabled: Boolean(u.twoFactorEnabled) };
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    twoFactorEnabled: Boolean(u.twoFactorEnabled),
+    signedInAt: new Date(result.session.createdAt),
+  };
 });
 
 /** For pages: the signed-in user, or a redirect to sign-in that returns to `next`. */

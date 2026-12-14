@@ -4,12 +4,13 @@ import { useState, useTransition, type FormEvent, type HTMLAttributes, type Reac
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/States";
-import type { ActionResult } from "@/lib/action-result";
+import type { ActionResult, FieldErrors } from "@/lib/action-result";
 import s from "./settings.module.css";
 
 /**
  * The confirmation step of a deletion: what will be lost, then a field where the person
- * types `expected`. The delete button stays off until the text matches.
+ * types `expected`, then any `extraFields` (a password, say). The delete button stays off
+ * until the text matches and the extra fields are `extraReady`.
  */
 export function TypeToConfirm({
   consequence,
@@ -21,6 +22,8 @@ export function TypeToConfirm({
   pendingLabel,
   onConfirm,
   onCancel,
+  extraFields,
+  extraReady = true,
 }: {
   consequence: ReactNode;
   /** Field name, matching the action's field errors. */
@@ -32,11 +35,15 @@ export function TypeToConfirm({
   pendingLabel: string;
   onConfirm: (typed: string) => Promise<ActionResult>;
   onCancel: () => void;
+  /** More fields below the typed confirmation, given the action's field errors. */
+  extraFields?: (fieldErrors: FieldErrors | undefined) => ReactNode;
+  /** Whether the extra fields are filled in. */
+  extraReady?: boolean;
 }) {
   const [typed, setTyped] = useState("");
   const [result, setResult] = useState<Extract<ActionResult, { ok: false }> | null>(null);
   const [pending, start] = useTransition();
-  const ready = matches(typed);
+  const ready = matches(typed) && extraReady;
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -68,6 +75,7 @@ export function TypeToConfirm({
         required
         error={result?.fieldErrors?.[field]}
       />
+      {extraFields?.(result?.fieldErrors)}
       <div className={s.dialogActions}>
         <Button variant="secondary" onClick={onCancel}>
           Cancel

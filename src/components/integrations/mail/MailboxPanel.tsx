@@ -2,7 +2,7 @@ import { ProviderIcon } from "@/components/auth/ProviderIcon";
 import { ButtonLink } from "@/components/ui/Button";
 import { Pill, type Tone } from "@/components/ui/Layout";
 import { Alert, EmptyState } from "@/components/ui/States";
-import { date, dateTime, integer } from "@/lib/format";
+import { date, dateTime } from "@/lib/format";
 import type { MailboxSummary } from "@/lib/integrations/mail/connections";
 import { MAILBOX_LABEL, type MailProvider } from "@/lib/integrations/mail/providers";
 import { ConnectMailboxButton } from "./ConnectMailboxButton";
@@ -18,7 +18,7 @@ function mailboxState(mailbox: MailboxSummary): { label: string; tone: Tone } {
 }
 
 /** The person's connected mailbox: status, last sync, last error and what they can do. */
-function ConnectedMailbox({ slug, mailbox, canConnect }: { slug: string; mailbox: MailboxSummary; canConnect: boolean }) {
+export function ConnectedMailbox({ slug, mailbox, canConnect }: { slug: string; mailbox: MailboxSummary; canConnect: boolean }) {
   const state = mailboxState(mailbox);
   const name = MAILBOX_LABEL[mailbox.provider];
   const broken = mailbox.status !== "active";
@@ -74,24 +74,21 @@ export function MailboxPanel({
   mailbox,
   providers,
   canConnect,
-  investorEmails,
 }: {
   slug: string;
   mailbox: MailboxSummary | null;
   providers: readonly MailProvider[];
   /** Member access and a plan that allows changes. */
   canConnect: boolean;
-  /** Investors on the board with a contact email. */
-  investorEmails: number;
 }) {
   return (
     <section className={s.section} aria-labelledby="mailbox-title">
       <div className={s.sectionHead}>
         <h2 id="mailbox-title">Your mailbox</h2>
         <p>
-          {investorEmails === 0
-            ? "No investor on your raise board has an email address yet. Add one on an investor’s page; emails with them are then logged on their card."
-            : `${integer(investorEmails)} ${investorEmails === 1 ? "investor" : "investors"} on your raise board ${investorEmails === 1 ? "has" : "have"} an email address. Emails with them are logged on their cards.`}
+          {mailbox
+            ? "Emails with the investors you confirm below are logged on their cards."
+            : "Once it’s connected, you choose which investors on your raise board it logs emails with."}
         </p>
       </div>
       {mailbox ? (
@@ -141,7 +138,7 @@ export function MailboxPrivacy() {
       </div>
       <ul className={s.reads}>
         <li>The sender, recipients, subject and date of each email. Never the message itself or its attachments.</li>
-        <li>Only emails with an investor on your raise board are logged, as an entry on their card. Everything else is skipped and not stored.</li>
+        <li>Only emails with investor addresses you confirmed are logged, as an entry on their card. Everything else is skipped and not stored.</li>
         <li>The first sync looks back 90 days. After that, RoundPath checks for new mail regularly.</li>
         <li>Your mailbox is yours: other members see the logged entries, never your inbox.</li>
         <li>Disconnecting deletes RoundPath’s access straight away. Entries already logged stay on the cards.</li>

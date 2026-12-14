@@ -11,7 +11,7 @@ describe("connectionsNotice", () => {
   it("confirms a connection", () => {
     expect(connectionsNotice({ connected: "google" })).toEqual({
       tone: "ok",
-      text: "Gmail is connected. The first sync looks back 90 days and runs in the background.",
+      text: "Gmail is connected. Tick the investors it should log below; for each one you tick, it looks back 90 days in the background.",
     });
   });
 

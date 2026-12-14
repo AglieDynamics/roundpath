@@ -2,7 +2,6 @@ import "server-only";
 import { and, asc, count, eq, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { cookies } from "next/headers";
-import { after } from "next/server";
 import Stripe from "stripe";
 import { getDb, type Db, type Tx } from "@/db";
 import {
@@ -10,11 +9,11 @@ import {
   demoRequests,
   evaluationOrders,
   files,
+  integrationConnections,
   session,
   staffMembers,
   subscriptions,
   user,
-  workspaceInvites,
   workspaceMembers,
   workspaces,
 } from "@/db/schema";
@@ -22,9 +21,10 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { recordAudit } from "@/lib/audit";
 import { getAuth } from "@/lib/auth";
 import { getStripe } from "@/lib/billing/stripe";
+import { revokeHubspotGrants } from "@/lib/integrations/hubspot/connection";
+import { revokeMailboxGrants } from "@/lib/integrations/mail/connections";
 import { LEGAL_ENTITY } from "@/lib/legal";
 import type { CurrentUser } from "@/lib/session";
-import { deleteObject } from "@/lib/storage";
 import {
   accountBlockerMessage,
   OPEN_ORDER_STATES,
@@ -35,21 +35,20 @@ import {
   type AccountDeletionPlan,
   type WorkspaceFacts,
 } from "./deletion-rules";
+import { enqueueStorageDeletes } from "./jobs";
 
 /**
  * Deleting an account or a workspace (GDPR erasure). The order is fixed: check the rules,
- * end Stripe subscriptions (so nothing is billed for data that is gone), delete the rows in
- * one transaction that checks the rules again under lock, then delete the stored files once
- * the response is sent. If that second check fails, the subscriptions already ended stay
- * ended and the workspace carries on as after a downgrade. The audit entry keeps the actor as
- * an id only.
+ * end Stripe subscriptions (so nothing is billed for data that is gone), revoke the provider
+ * grants of connections that are going (best-effort), then delete the rows in one transaction
+ * that checks the rules again under lock and queues the deletes of the stored files, so they
+ * are retried until done. If that second check fails, the subscriptions already ended stay
+ * ended and the workspace carries on as after a downgrade, and a revoked connection asks to be
+ * reconnected. The audit entry keeps the actor as an id only.
  */
 
 const STRIPE_UNREACHABLE = "We couldn’t end the subscription with Stripe, so nothing was deleted. Try again in a moment.";
 const PLAN_CHANGED = "Your workspaces changed while we were deleting. Check the list on this page and try again.";
-
-/** Storage deletes run this many at a time. */
-const STORAGE_DELETE_BATCH = 8;
 
 // ---------- facts for the rules ----------
 
@@ -175,10 +174,11 @@ async function lockWorkspaces(tx: Tx, workspaceIds: readonly string[]): Promise<
 
 /**
  * Deletes workspaces with their API sandboxes; the schema cascades to everything they hold.
- * Returns the storage keys of their files, to delete once the transaction has committed.
+ * Queues the deletes of their stored files in the same transaction and returns how many files
+ * that covers.
  */
-async function deleteWorkspaceRows(tx: Tx, workspaceIds: readonly string[]): Promise<string[]> {
-  if (workspaceIds.length === 0) return [];
+async function deleteWorkspaceRows(tx: Tx, workspaceIds: readonly string[]): Promise<number> {
+  if (workspaceIds.length === 0) return 0;
   const ids = [...workspaceIds];
   const doomed = await tx
     .select({ id: workspaces.id })
@@ -187,12 +187,13 @@ async function deleteWorkspaceRows(tx: Tx, workspaceIds: readonly string[]): Pro
   const doomedIds = doomed.map((w) => w.id);
   const stored = await tx.select({ key: files.storageKey }).from(files).where(inArray(files.workspaceId, doomedIds));
   await tx.delete(workspaces).where(inArray(workspaces.id, doomedIds));
-  return stored.map((f) => f.key);
+  await enqueueStorageDeletes(tx, stored.map((f) => f.key));
+  return stored.length;
 }
 
 /**
- * Another member of the row's workspace (owners first, then the longest-standing), for
- * columns that must name a person and can't be emptied when the original one leaves.
+ * Who takes over from a leaving person in the row's workspace: the longest-standing other
+ * owner, or failing one the longest-standing other member.
  */
 function successor(workspaceId: AnyPgColumn, leavingUserId: string): SQL {
   return sql`(
@@ -203,31 +204,44 @@ function successor(workspaceId: AnyPgColumn, leavingUserId: string): SQL {
   )`;
 }
 
-/** Deletes stored objects after the response is sent. A failure is logged with the workspace prefix to clear by hand. */
-function deleteStoredObjects(keys: readonly string[]): void {
-  if (keys.length === 0) return;
-  after(async () => {
-    const failed: string[] = [];
-    for (let i = 0; i < keys.length; i += STORAGE_DELETE_BATCH) {
-      const batch = keys.slice(i, i + STORAGE_DELETE_BATCH);
-      const results = await Promise.allSettled(batch.map((key) => deleteObject(key)));
-      results.forEach((result, j) => {
-        if (result.status === "rejected") failed.push(batch[j]!);
-      });
-    }
-    if (failed.length > 0) {
-      const prefixes = [...new Set(failed.map((key) => key.split("/").slice(0, 2).join("/")))];
-      console.error(`Storage cleanup: ${failed.length} of ${keys.length} objects were not deleted. Clear these prefixes:`, prefixes);
-    }
-  });
+/**
+ * A HubSpot connection belongs to the workspace, but its row names the person who connected it
+ * and goes with their account. In the workspaces they leave, another owner takes it over, so
+ * syncing carries on. Audited in each workspace.
+ */
+async function handOverHubspot(tx: Tx, leavingUserId: string, workspaceIds: readonly string[]): Promise<number> {
+  if (workspaceIds.length === 0) return 0;
+  const c = integrationConnections;
+  const handed = await tx
+    .update(c)
+    .set({ userId: successor(c.workspaceId, leavingUserId) })
+    .where(and(eq(c.userId, leavingUserId), eq(c.provider, "hubspot"), inArray(c.workspaceId, [...workspaceIds])))
+    .returning({ id: c.id, workspaceId: c.workspaceId, userId: c.userId });
+  for (const row of handed) {
+    await recordAudit(
+      {
+        workspaceId: row.workspaceId,
+        actorType: "user",
+        actorId: leavingUserId,
+        action: "hubspot.hand_over",
+        targetType: "integration_connection",
+        targetId: row.id,
+        meta: { provider: "hubspot", to: row.userId, reason: "account_deleted" },
+      },
+      tx,
+    );
+  }
+  return handed.length;
 }
 
 // ---------- deletions ----------
 
 /**
  * Deletes the person's account: the workspaces only they belong to, their place in shared
- * ones (where another member takes over as creator and inviter), their sessions, sign-in
- * methods, Shortlist, Match profile and early access or demo requests.
+ * ones (where another owner takes over the HubSpot connection they made), their mailbox
+ * connections (grants revoked first), sessions, sign-in methods, Shortlist, Match profile and
+ * early access or demo requests. Rows that name them as creator or inviter keep the row and
+ * lose the name. API sandboxes stay with the workspace they belong to.
  */
 export async function deleteAccount(person: CurrentUser): Promise<ActionResult> {
   const before = await planFor(getDb(), person.id);
@@ -237,18 +251,16 @@ export async function deleteAccount(person: CurrentUser): Promise<ActionResult> 
   const removeIds = before.remove.map((w) => w.id);
   const billing = await endBilling(removeIds);
   if (!billing.ok) return fail(billing.error);
+  const mailboxes = await revokeMailboxGrants(person.id);
+  const hubspot = await revokeHubspotGrants(removeIds);
 
   const outcome = await getDb().transaction(async (tx) => {
     await lockWorkspaces(tx, [...before.remove, ...before.leave].map((w) => w.id));
     const current = await planFor(tx, person.id);
     if (current.blockers.length > 0 || current.remove.some((w) => !removeIds.includes(w.id))) return { ok: false as const };
 
-    const storageKeys = await deleteWorkspaceRows(tx, current.remove.map((w) => w.id));
-    await tx.update(workspaces).set({ createdBy: successor(workspaces.id, person.id) }).where(eq(workspaces.createdBy, person.id));
-    await tx
-      .update(workspaceInvites)
-      .set({ invitedBy: successor(workspaceInvites.workspaceId, person.id) })
-      .where(eq(workspaceInvites.invitedBy, person.id));
+    const storedFiles = await deleteWorkspaceRows(tx, current.remove.map((w) => w.id));
+    const hubspotHandedOver = await handOverHubspot(tx, person.id, current.leave.map((w) => w.id));
     await tx.delete(demoRequests).where(eq(demoRequests.userId, person.id));
     await tx.delete(accessRequests).where(sql`lower(${accessRequests.email}) = ${person.email.toLowerCase()}`);
     await tx.delete(session).where(eq(session.userId, person.id));
@@ -264,17 +276,17 @@ export async function deleteAccount(person: CurrentUser): Promise<ActionResult> 
           workspacesDeleted: current.remove.length,
           workspacesLeft: current.leave.length,
           subscriptionsCancelled: billing.cancelled,
-          files: storageKeys.length,
+          files: storedFiles,
+          mailboxGrants: mailboxes,
+          hubspotGrants: hubspot,
+          hubspotHandedOver,
         },
       },
       tx,
     );
-    return { ok: true as const, storageKeys };
+    return { ok: true as const };
   });
-  if (!outcome.ok) return fail(PLAN_CHANGED);
-
-  deleteStoredObjects(outcome.storageKeys);
-  return ok(null);
+  return outcome.ok ? ok(null) : fail(PLAN_CHANGED);
 }
 
 /** Deletes one workspace for everyone in it. Owners only; see workspaceDeletionBlocker. */
@@ -286,6 +298,8 @@ export async function deleteWorkspace(actorId: string, workspaceId: string): Pro
 
   const billing = await endBilling([workspaceId]);
   if (!billing.ok) return fail(billing.error);
+  // Members' mailbox grants stay theirs to revoke: a Google grant may feed their mailbox in other workspaces.
+  const hubspot = await revokeHubspotGrants([workspaceId]);
 
   const outcome = await getDb().transaction(async (tx) => {
     await lockWorkspaces(tx, [workspaceId]);
@@ -294,7 +308,7 @@ export async function deleteWorkspace(actorId: string, workspaceId: string): Pro
     const again = workspaceDeletionBlocker(current);
     if (again) return { ok: false as const, error: WORKSPACE_BLOCKER_MESSAGE[again] };
 
-    const storageKeys = await deleteWorkspaceRows(tx, [workspaceId]);
+    const storedFiles = await deleteWorkspaceRows(tx, [workspaceId]);
     await recordAudit(
       {
         actorType: "user",
@@ -302,16 +316,13 @@ export async function deleteWorkspace(actorId: string, workspaceId: string): Pro
         action: "workspace.delete",
         targetType: "workspace",
         targetId: workspaceId,
-        meta: { members: current.memberCount, subscriptionsCancelled: billing.cancelled, files: storageKeys.length },
+        meta: { members: current.memberCount, subscriptionsCancelled: billing.cancelled, files: storedFiles, hubspotGrants: hubspot },
       },
       tx,
     );
-    return { ok: true as const, storageKeys };
+    return { ok: true as const };
   });
-  if (!outcome.ok) return fail(outcome.error);
-
-  deleteStoredObjects(outcome.storageKeys);
-  return ok(null);
+  return outcome.ok ? ok(null) : fail(outcome.error);
 }
 
 /** Expires the sign-in cookies in this response, once the session rows are gone. */

@@ -32,6 +32,8 @@ const segment = (value: string) => encodeURIComponent(value);
 
 export const hubspotPaths = {
   token: `/oauth/${API_VERSION}/token`,
+  /** Revokes a refresh token, which ends the app's access to the account (RFC 7009 style form POST). */
+  revokeToken: `/oauth/${API_VERSION}/token/revoke`,
   accountDetails: `/account-info/${API_VERSION}/details`,
   dealPipelines: `/crm/pipelines/${API_VERSION}/deals`,
   objects: (type: HubspotObjectType) => `${crm}/${type}`,

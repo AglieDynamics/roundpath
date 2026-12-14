@@ -18,6 +18,7 @@ describe("HubSpot install URL", () => {
 describe("HubSpot paths", () => {
   it("uses the 2026-09 API and encodes ids", () => {
     expect(hubspotPaths.token).toBe("/oauth/2026-09/token");
+    expect(hubspotPaths.revokeToken).toBe("/oauth/2026-09/token/revoke");
     expect(hubspotPaths.dealPipelines).toBe("/crm/pipelines/2026-09/deals");
     expect(hubspotPaths.object("deals", "12/3")).toBe("/crm/objects/2026-09/deals/12%2F3");
     expect(hubspotPaths.batchUpsert("contacts")).toBe("/crm/objects/2026-09/contacts/batch/upsert");

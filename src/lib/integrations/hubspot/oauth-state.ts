@@ -1,8 +1,9 @@
 /**
  * The OAuth round trip to HubSpot. The start route puts a random nonce in the `state`
  * parameter and an encrypted, httpOnly cookie holding that nonce, the user and the workspace;
- * the callback accepts HubSpot's answer only when both match within ten minutes. The outcome
- * goes back to the settings page as `?hubspot=<outcome>`. Pure, so the rules are unit-tested.
+ * the callback accepts HubSpot's answer only when both match within ten minutes. The outcome,
+ * like a disconnect's, goes back to the settings page as `?hubspot=<outcome>`. Pure, so the
+ * rules are unit-tested.
  */
 import { z } from "zod";
 
@@ -41,7 +42,18 @@ export function stateProblem(state: OAuthState, check: { userId: string; now: nu
   return null;
 }
 
-export const CONNECT_OUTCOMES = ["connected", "denied", "expired", "wrong_user", "failed", "not_allowed", "unavailable"] as const;
+/** What the settings page reports after the OAuth round trip, or after a disconnect. */
+export const CONNECT_OUTCOMES = [
+  "connected",
+  "denied",
+  "expired",
+  "wrong_user",
+  "failed",
+  "not_allowed",
+  "unavailable",
+  "disconnected",
+  "disconnect_unconfirmed",
+] as const;
 export type ConnectOutcome = (typeof CONNECT_OUTCOMES)[number];
 
 export const CONNECT_OUTCOME_MESSAGE: Record<ConnectOutcome, { tone: "ok" | "warn" | "error"; text: string }> = {
@@ -52,6 +64,11 @@ export const CONNECT_OUTCOME_MESSAGE: Record<ConnectOutcome, { tone: "ok" | "war
   failed: { tone: "error", text: "HubSpot didn’t complete the connection. Try again in a moment." },
   not_allowed: { tone: "error", text: "Only owners of an Investor Fund workspace can connect HubSpot." },
   unavailable: { tone: "error", text: "HubSpot isn’t set up for RoundPath on this server yet." },
+  disconnected: { tone: "ok", text: "HubSpot is disconnected and RoundPath’s access is revoked. Records already in HubSpot stay there." },
+  disconnect_unconfirmed: {
+    tone: "warn",
+    text: "HubSpot is disconnected and RoundPath deleted its access, but HubSpot didn’t confirm the revoke. To be sure, uninstall RoundPath from Connected apps in HubSpot.",
+  },
 };
 
 export function parseConnectOutcome(value: string | string[] | undefined): ConnectOutcome | null {

@@ -21,6 +21,16 @@ export async function enqueueMailSyncContinuation(connectionId: string, cursor: 
   await enqueueJob(MAIL_SYNC_JOB, { connectionId }, { dedupeKey: `${MAIL_SYNC_JOB}:${connectionId}:${position}` });
 }
 
+/**
+ * Queues the run that reads a mailbox again after its cursor was reset. Not deduplicated: a
+ * sync already running would swallow a deduplicated request, then stop on finding the cursor
+ * reset, and the rescan would wait for the next sweep. An extra run that finds the work done
+ * only reads from the stored cursor on.
+ */
+export async function enqueueMailRescan(connectionId: string, tx?: Tx): Promise<void> {
+  await enqueueJob(MAIL_SYNC_JOB, { connectionId }, { tx });
+}
+
 /** For the cron: queues one sweep that queues a sync for every active mailbox. */
 export async function enqueueMailSyncAll(): Promise<void> {
   await enqueueJob(MAIL_SYNC_ALL_JOB, {}, { dedupeKey: MAIL_SYNC_ALL_JOB });

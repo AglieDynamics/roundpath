@@ -9,6 +9,7 @@ import { Card, PageHeader, Stack } from "@/components/ui/Layout";
 import { Alert, PageSkeleton } from "@/components/ui/States";
 import { accountDeletionPlan } from "@/lib/account/deletion";
 import { accountBlockerMessage, type AccountBlocker, type WorkspaceRef } from "@/lib/account/deletion-rules";
+import { accountReauthFor } from "@/lib/account/reauth";
 import { LEGAL_ENTITY } from "@/lib/legal";
 import { requireUser } from "@/lib/session";
 
@@ -51,7 +52,7 @@ function BlockerItem({ blocker }: { blocker: AccountBlocker }) {
 }
 
 async function DeleteAccountCard({ userId, email }: { userId: string; email: string }) {
-  const plan = await accountDeletionPlan(userId);
+  const [plan, reauth] = await Promise.all([accountDeletionPlan(userId), accountReauthFor(userId)]);
   const consequence = (
     <p>
       This deletes your account
@@ -79,8 +80,9 @@ async function DeleteAccountCard({ userId, email }: { userId: string; email: str
           <WorkspaceGroup title="You leave, the others keep them" workspaces={plan.leave} empty="None." />
         </div>
         <p className={s.muted}>
-          Your sign-in, sessions, Shortlist and Match profile go too. Subscriptions of deleted workspaces end straight away,
-          without a refund for the rest of the period. The audit log keeps its record of what happened, naming you by user
+          Your sign-in, sessions, Shortlist, Match profile and connected mailboxes go too. Subscriptions of deleted
+          workspaces end straight away, without a refund for the rest of the period. A HubSpot connection you made in a
+          shared workspace passes to another owner there. The audit log keeps its record of what happened, naming you by user
           id, as the <Link href="/privacy#retention">privacy policy</Link> explains.
         </p>
         {plan.blockers.length > 0 ? (
@@ -92,7 +94,7 @@ async function DeleteAccountCard({ userId, email }: { userId: string; email: str
             </ul>
           </Alert>
         ) : null}
-        <DeleteAccount email={email} blocked={plan.blockers.length > 0} consequence={consequence} />
+        <DeleteAccount email={email} blocked={plan.blockers.length > 0} consequence={consequence} reauth={reauth} />
       </Stack>
     </Card>
   );

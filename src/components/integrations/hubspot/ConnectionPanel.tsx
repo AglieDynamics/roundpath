@@ -33,6 +33,37 @@ function status(connection: ConnectionSummary, configured: boolean): { label: st
   return configured ? { label: "Syncing", tone: "ok" } : { label: "Choose stages to start", tone: "warn" };
 }
 
+function accountLabel(connection: ConnectionSummary): string {
+  return connection.accountLabel ?? `HubSpot account ${connection.accountId}`;
+}
+
+/**
+ * A connection the workspace can't use (the plan no longer includes HubSpot, or the server's
+ * HubSpot app is gone): nothing syncs, but owners can still withdraw RoundPath's access.
+ */
+export function PausedConnectionCard({ slug, connection, isOwner }: { slug: string; connection: ConnectionSummary; isOwner: boolean }) {
+  const label = accountLabel(connection);
+  return (
+    <Card className={s.card}>
+      <div className={s.head}>
+        <div className={s.title}>
+          <h2>
+            {label}
+            <Pill tone="neutral">Paused</Pill>
+          </h2>
+          <p>Nothing is sent to HubSpot now, but RoundPath still has access to this account until an owner disconnects it.</p>
+        </div>
+        {isOwner ? (
+          <div className={s.actions}>
+            <DisconnectHubspot slug={slug} accountLabel={label} />
+          </div>
+        ) : null}
+      </div>
+      {isOwner ? null : <Alert>Only workspace owners can disconnect HubSpot.</Alert>}
+    </Card>
+  );
+}
+
 /** After connecting: the account, its state, what has been synced and the last problem. */
 export function ConnectionCard({
   slug,
@@ -40,16 +71,20 @@ export function ConnectionCard({
   stats,
   configured,
   canManage,
+  canDisconnect,
 }: {
   slug: string;
   connection: ConnectionSummary;
   stats: SyncStats;
   /** A pipeline and stage mapping are saved. */
   configured: boolean;
+  /** Owner on a plan that allows changes: may reconnect. */
   canManage: boolean;
+  /** Owner on any plan. */
+  canDisconnect: boolean;
 }) {
   const state = status(connection, configured);
-  const label = connection.accountLabel ?? `HubSpot account ${connection.accountId}`;
+  const label = accountLabel(connection);
   const broken = connection.status !== "active";
   return (
     <Card className={s.card}>
@@ -67,10 +102,10 @@ export function ConnectionCard({
                 : "Choose the pipeline and match your stages below to start sending deals."}
           </p>
         </div>
-        {canManage ? (
+        {canManage || canDisconnect ? (
           <div className={s.actions}>
-            <ConnectHubspotButton slug={slug} label="Reconnect" variant={broken ? "primary" : "secondary"} />
-            <DisconnectHubspot slug={slug} accountLabel={label} />
+            {canManage ? <ConnectHubspotButton slug={slug} label="Reconnect" variant={broken ? "primary" : "secondary"} /> : null}
+            {canDisconnect ? <DisconnectHubspot slug={slug} accountLabel={label} /> : null}
           </div>
         ) : null}
       </div>

@@ -106,14 +106,20 @@ export async function hubspotApi<T>(accessToken: string, request: HubspotRequest
   return parsed(response, request, schema);
 }
 
-async function tokenRequest(grant: Record<string, string>): Promise<TokenResponse> {
+/** A form POST to one of the OAuth endpoints, signed with the app's credentials. */
+async function oauthPost(path: string, fields: Record<string, string>): Promise<{ request: HubspotRequest; response: Response }> {
   const credentials = hubspotCredentials();
   if (!credentials) throw new HubspotError("unauthorized", "HUBSPOT_CLIENT_ID and HUBSPOT_CLIENT_SECRET are not set");
-  const request: HubspotRequest = { method: "POST", path: hubspotPaths.token };
-  const body = new URLSearchParams({ ...grant, client_id: credentials.clientId, client_secret: credentials.clientSecret });
+  const request: HubspotRequest = { method: "POST", path };
+  const body = new URLSearchParams({ ...fields, client_id: credentials.clientId, client_secret: credentials.clientSecret });
   const init: RequestInit = { headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body };
   const response = await sendWithRateLimit(request, init, tokenFailureForStatus);
   if (!response.ok) throw await errorFrom(response, request, tokenFailureForStatus);
+  return { request, response };
+}
+
+async function tokenRequest(grant: Record<string, string>): Promise<TokenResponse> {
+  const { request, response } = await oauthPost(hubspotPaths.token, grant);
   return parsed(response, request, tokenResponseSchema);
 }
 
@@ -125,6 +131,13 @@ export function exchangeAuthorizationCode(code: string): Promise<TokenResponse> 
 /** A new access token. HubSpot answers 400 when the refresh token was revoked or the app removed. */
 export function refreshAccessToken(refreshToken: string): Promise<TokenResponse> {
   return tokenRequest({ grant_type: "refresh_token", refresh_token: refreshToken });
+}
+
+/** Revokes a refresh token: the app loses access to the account until someone connects again. */
+export async function revokeRefreshToken(refreshToken: string): Promise<void> {
+  const { response } = await oauthPost(hubspotPaths.revokeToken, { token: refreshToken, token_type_hint: "refresh_token" });
+  // HubSpot answers 200 with no body; reading it releases the connection.
+  await response.text();
 }
 
 /** The connected account: portal id, UI host and the currencies deals may use. */

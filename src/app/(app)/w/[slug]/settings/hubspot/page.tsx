@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ConnectCard, ConnectionCard } from "@/components/integrations/hubspot/ConnectionPanel";
+import { ConnectCard, ConnectionCard, PausedConnectionCard } from "@/components/integrations/hubspot/ConnectionPanel";
 import { HubspotPreview } from "@/components/integrations/hubspot/HubspotPreview";
 import { SyncScope } from "@/components/integrations/hubspot/SyncScope";
 import { SyncSettingsSection, SyncSettingsSkeleton } from "@/components/integrations/hubspot/SyncSettingsSection";
@@ -61,21 +61,33 @@ async function HubspotSettings({ params, searchParams }: Pick<PageProps<"/w/[slu
       </>
     );
   }
+  const outcome = parseConnectOutcome(query.hubspot);
+  const message = outcome ? CONNECT_OUTCOME_MESSAGE[outcome] : null;
+  const notice = message ? <Alert tone={message.tone}>{message.text}</Alert> : null;
+  const connection = await loadConnectionSummary(ctx.workspace.id);
+  const isOwner = hasRole(ctx, "owner");
+  // Withdrawing access never depends on the plan or the server's HubSpot app.
+  const paused = connection ? <PausedConnectionCard slug={slug} connection={connection} isOwner={isOwner} /> : null;
+
   if (!isHubspotConfigured()) {
     return (
-      <>
+      <Stack>
         {header}
+        {notice}
+        {paused}
         <EmptyState title="HubSpot isn’t available yet">
           RoundPath’s HubSpot app hasn’t been set up on this server. Once it is, workspace owners can connect HubSpot here.
         </EmptyState>
-      </>
+      </Stack>
     );
   }
   if (!canView(ctx.access, "api")) {
     const preview = await dealsByStage(ctx.workspace.id);
     return (
-      <>
+      <Stack>
         {header}
+        {notice}
+        {paused}
         <SoftWall
           ctx={ctx}
           feature="api"
@@ -83,21 +95,17 @@ async function HubspotSettings({ params, searchParams }: Pick<PageProps<"/w/[slu
           description="Every deal, its company and the founder go to your HubSpot pipeline and stay up to date as deals move."
           preview={<HubspotPreview dealsByStage={preview} />}
         />
-      </>
+      </Stack>
     );
   }
 
-  const outcome = parseConnectOutcome(query.hubspot);
-  const message = outcome ? CONNECT_OUTCOME_MESSAGE[outcome] : null;
-  const connection = await loadConnectionSummary(ctx.workspace.id);
   const stats = connection ? await loadSyncStats(connection) : null;
-  const isOwner = hasRole(ctx, "owner");
   const canManage = isOwner && canUse(ctx.access, "api");
 
   return (
     <Stack>
       {header}
-      {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
+      {notice}
       <ReadOnlyBanner ctx={ctx} feature="api" />
       {connection && stats ? (
         <>
@@ -107,6 +115,7 @@ async function HubspotSettings({ params, searchParams }: Pick<PageProps<"/w/[slu
             stats={stats}
             configured={readSyncSettings(connection.syncCursor) !== null}
             canManage={canManage}
+            canDisconnect={isOwner}
           />
           <Suspense fallback={<SyncSettingsSkeleton />}>
             <SyncSettingsSection
