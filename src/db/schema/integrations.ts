@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { createdAt, id, updatedAt } from "./columns";
@@ -37,7 +38,11 @@ export const integrationConnections = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex("integration_connections_owner_idx").on(t.workspaceId, t.userId, t.provider)],
+  (t) => [
+    uniqueIndex("integration_connections_owner_idx").on(t.workspaceId, t.userId, t.provider),
+    // A workspace has one HubSpot portal, whoever connected it.
+    uniqueIndex("integration_connections_hubspot_idx").on(t.workspaceId).where(sql`${t.provider} = 'hubspot'`),
+  ],
 );
 
 /** Which RoundPath record a provider record mirrors, so a sync updates instead of duplicating. */

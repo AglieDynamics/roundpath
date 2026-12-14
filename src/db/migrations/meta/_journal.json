@@ -78,6 +78,13 @@
       "when": 1797248657391,
       "tag": "0010_integrations_and_application_review",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797250847264,
+      "tag": "0011_hubspot_one_per_workspace",
+      "breakpoints": true
     }
   ]
 }
