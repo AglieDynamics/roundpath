@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/States";
 import type { InvestorProfile } from "@/lib/directory/investors";
 import { displayHost, stageLabels } from "@/lib/directory/types";
 import { date, integer, money } from "@/lib/format";
+import { MIN_EVIDENCE_OUTCOMES, MIN_EVIDENCE_WORKSPACES, type PublishedStats } from "@/lib/outcomes/model";
 import { WebsiteLink } from "./WebsiteLink";
 import s from "./directory.module.css";
 
@@ -28,13 +29,18 @@ function latestFund(investor: InvestorProfile): string | null {
   return [investor.fundSizeText, investor.fundYear ? `(${investor.fundYear})` : null].filter(Boolean).join(" ");
 }
 
-/** Every field the directory holds for one investor; empty fields are left out. */
+/**
+ * Every field the directory holds for one investor (empty fields are left out), and the
+ * outcome counts recorded on RoundPath once they may be shown.
+ */
 export function InvestorProfileView({
   investor,
+  activity,
   saved,
   signInHref,
 }: {
   investor: InvestorProfile;
+  activity: PublishedStats | null;
   saved: boolean;
   signInHref: string | null;
 }) {
@@ -79,7 +85,6 @@ export function InvestorProfileView({
     ["Last updated", date(investor.updatedAt)],
   ];
   const shown = facts.filter(([, value]) => value != null && value !== "");
-  const activity = investor.activity;
 
   return (
     <>
@@ -140,7 +145,11 @@ export function InvestorProfileView({
                     { label: "Investments", value: integer(activity.investments) },
                   ]}
                 />
-                <p className={s.note}>Counts recorded by founders and investors on RoundPath. No content is shared.</p>
+                <p className={s.note}>
+                  Totals from at least {integer(MIN_EVIDENCE_OUTCOMES)} outcomes recorded by at least{" "}
+                  {integer(MIN_EVIDENCE_WORKSPACES)} different founder and investor teams on RoundPath. Counts only, never names
+                  or messages.
+                </p>
               </>
             ) : null}
           </aside>

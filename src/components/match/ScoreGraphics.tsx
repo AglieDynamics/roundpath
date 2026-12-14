@@ -1,5 +1,13 @@
 import { useId } from "react";
-import { COMPONENT_LABEL, COMPONENT_MAX, SCORE_COMPONENTS, type ScorePart } from "@/lib/match/score";
+import {
+  COMPONENT_LABEL,
+  COMPONENT_MAX,
+  SCORE_COMPONENTS,
+  componentRange,
+  isEvidenceComponent,
+  signedPoints,
+  type ScorePart,
+} from "@/lib/match/score";
 import s from "./match.module.css";
 
 /** Ring filled to the score out of 100, in the brand gradient. */
@@ -31,25 +39,36 @@ export function ScoreRing({ score }: { score: number }) {
   );
 }
 
-/** One segment per component, each as wide as its points out of 100. */
+function partLabel(part: ScorePart): string[] {
+  const label = COMPONENT_LABEL[part.component];
+  if (!isEvidenceComponent(part.component)) return [`${label} ${part.points} of ${COMPONENT_MAX[part.component]}`];
+  // Evidence parts are signed and only described once they count.
+  return part.missingData ? [] : [`${label} ${signedPoints(part.points)}`];
+}
+
+/**
+ * One segment per fit component, each as wide as its points out of 100. Evidence parts are
+ * signed adjustments, so they are named in the label and shown as pills rather than drawn.
+ */
 export function ScoreBar({ parts }: { parts: readonly ScorePart[] }) {
-  const label = parts.map((p) => `${COMPONENT_LABEL[p.component]} ${p.points} of ${COMPONENT_MAX[p.component]}`).join(", ");
   return (
-    <div className={s.bar} role="img" aria-label={label}>
-      {parts.map((p) => (
-        <i key={p.component} data-component={p.component} style={{ width: `${p.points}%` }} />
-      ))}
+    <div className={s.bar} role="img" aria-label={parts.flatMap(partLabel).join(", ")}>
+      {parts
+        .filter((p) => !isEvidenceComponent(p.component))
+        .map((p) => (
+          <i key={p.component} data-component={p.component} style={{ width: `${p.points}%` }} />
+        ))}
     </div>
   );
 }
 
 export function ScoreLegend() {
   return (
-    <ul className={s.legend} aria-label="Score components and their maximum points">
+    <ul className={s.legend} aria-label="Score components and their points">
       {SCORE_COMPONENTS.map((c) => (
         <li key={c}>
           <i data-component={c} aria-hidden="true" />
-          {COMPONENT_LABEL[c]} <span className="num">{COMPONENT_MAX[c]}</span>
+          {COMPONENT_LABEL[c]} <span className="num">{componentRange(c)}</span>
         </li>
       ))}
     </ul>

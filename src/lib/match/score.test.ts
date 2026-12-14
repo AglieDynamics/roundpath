@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_REPLY_RATE, type IntentEvidence, type OutcomeEvidence, type ResponseEvidence } from "@/lib/outcomes/model";
 import {
   COMPONENT_MAX,
-  SCORE_COMPONENTS,
+  COMPONENT_MIN,
+  EVIDENCE_COMPONENTS,
+  FIT_COMPONENTS,
+  activityFocus,
   chequeFit,
+  componentRange,
   geographyFit,
   inMatchPool,
+  intentFit,
   isAccelerator,
   isAngelNetwork,
   keywordFit,
@@ -12,8 +18,10 @@ import {
   rankInvestors,
   reasonPills,
   recencyFit,
+  responseFit,
   scoreInvestor,
   sectorFit,
+  signedPoints,
   stageFit,
   type MatchInput,
   type ScoringContext,
@@ -55,11 +63,34 @@ const input: MatchInput = {
   onlyWithData: false,
 };
 
-const context: ScoringContext = { countryRegion: { Germany: "Europe", France: "Europe" }, currentYear: 2026 };
+const NO_EVIDENCE: OutcomeEvidence = { baseReplyRate: DEFAULT_REPLY_RATE, investors: {} };
+const context: ScoringContext = { countryRegion: { Germany: "Europe", France: "Europe" }, currentYear: 2026, evidence: NO_EVIDENCE };
 
 describe("component weights", () => {
-  it("add up to 100", () => {
-    expect(SCORE_COMPONENTS.reduce((sum, c) => sum + COMPONENT_MAX[c], 0)).toBe(100);
+  it("fit components add up to 100", () => {
+    expect(FIT_COMPONENTS.reduce((sum, c) => sum + COMPONENT_MAX[c], 0)).toBe(100);
+    expect(FIT_COMPONENTS.every((c) => COMPONENT_MIN[c] === 0)).toBe(true);
+  });
+
+  it("evidence components adjust by up to 10: response either way, intent only up", () => {
+    expect(EVIDENCE_COMPONENTS.map((c) => [c, COMPONENT_MIN[c], COMPONENT_MAX[c]])).toEqual([
+      ["response", -10, 10],
+      ["intent", 0, 10],
+    ]);
+  });
+
+  it("describes each range for the legend", () => {
+    expect(componentRange("stage")).toBe("25");
+    expect(componentRange("response")).toBe("−10 to +10");
+    expect(componentRange("intent")).toBe("up to +10");
+  });
+});
+
+describe("signedPoints", () => {
+  it("signs evidence points with a true minus", () => {
+    expect(signedPoints(6)).toBe("+6");
+    expect(signedPoints(-3)).toBe("−3");
+    expect(signedPoints(0)).toBe("0");
   });
 });
 
@@ -265,8 +296,116 @@ describe("keywordFit", () => {
   });
 });
 
+/** Evidence from five workspaces: `replies` of `contacts`. */
+function response(replies: number, contacts: number, workspaces = 5): ResponseEvidence {
+  return { contacts, replies, workspaces };
+}
+
+function intent(overrides: Partial<IntentEvidence> = {}): IntentEvidence {
+  return { events: 8, workspaces: 4, recentEvents: 8, activeThisQuarter: false, byStage: {}, bySector: {}, ...overrides };
+}
+
+describe("responseFit", () => {
+  const base = 0.3;
+
+  it("is neutral without evidence", () => {
+    expect(responseFit(null, base)).toEqual({ points: 0, reason: "", missingData: true });
+  });
+
+  it("is neutral below the threshold: under 5 contacts or under 3 workspaces", () => {
+    expect(responseFit(response(4, 4), base)).toEqual({ points: 0, reason: "", missingData: true });
+    expect(responseFit(response(10, 10, 2), base)).toEqual({ points: 0, reason: "", missingData: true });
+  });
+
+  it("rewards investors who reply, more as contacts add up", () => {
+    // rate = (5 + 8 × 0.3) / (5 + 8) = 0.569; lift = 0.269 / 0.7 = 0.385
+    expect(responseFit(response(5, 5), base)).toEqual({ points: 4, reason: "Usually replies", missingData: false });
+    // rate = (40 + 2.4) / 48 = 0.883; lift = 0.833
+    expect(responseFit(response(40, 40), base).points).toBe(8);
+  });
+
+  it("calls a modest lift above the base rate replying more than most", () => {
+    // rate = (4 + 2.4) / 18 = 0.356; lift = 0.079 rounds to +1, too small for a pill
+    expect(responseFit(response(4, 10), base)).toEqual({ points: 1, reason: "", missingData: false });
+    // rate = (45 + 2.4) / 108 = 0.439; lift = 0.199 → +2, below the "usually" rate of one half
+    expect(responseFit(response(45, 100), base)).toMatchObject({ points: 2, reason: "Replies more than most" });
+  });
+
+  it("takes points off investors who rarely reply", () => {
+    // rate = 2.4 / 13 = 0.185; lift = −0.115 / 0.3 = −0.385
+    expect(responseFit(response(0, 5), base)).toEqual({ points: -4, reason: "Few replies recorded", missingData: false });
+    expect(responseFit(response(0, 60), base).points).toBe(-9);
+  });
+
+  it("is neutral for an investor replying at the base rate", () => {
+    expect(responseFit(response(3, 10), base).points).toBe(0);
+  });
+
+  it("stays within its range", () => {
+    for (const [r, n] of [[1000, 1000], [0, 1000]] as const) {
+      const points = responseFit(response(r, n), base).points;
+      expect(points).toBeLessThanOrEqual(COMPONENT_MAX.response);
+      expect(points).toBeGreaterThanOrEqual(COMPONENT_MIN.response);
+    }
+  });
+});
+
+describe("activityFocus", () => {
+  it("is one half with nothing known", () => {
+    expect(activityFocus(intent(), { stage: "seed", sectors: ["AI"] })).toBe(0.5);
+  });
+
+  it("is the smoothed share at the founder's stage", () => {
+    // (6 + 0.5) / (8 + 1)
+    expect(activityFocus(intent({ byStage: { seed: 6, series_a: 2 } }), { stage: "seed", sectors: [] })).toBeCloseTo(6.5 / 9);
+    expect(activityFocus(intent({ byStage: { series_a: 8 } }), { stage: "seed", sectors: [] })).toBeCloseTo(0.5 / 9);
+  });
+
+  it("counts growth rounds for Series C+", () => {
+    expect(activityFocus(intent({ byStage: { growth: 4 } }), { stage: "series_c_plus", sectors: [] })).toBeCloseTo(4.5 / 5);
+  });
+
+  it("averages the stage and sector shares when sectors are chosen", () => {
+    const evidence = intent({ byStage: { seed: 4 }, bySector: { AI: 2, Fintech: 2 } });
+    expect(activityFocus(evidence, { stage: "seed", sectors: ["AI"] })).toBeCloseTo((4.5 / 5 + 2.5 / 5) / 2);
+  });
+});
+
+describe("intentFit", () => {
+  const round = { stage: "seed", sectors: [] } as const;
+
+  it("is neutral without evidence or below the threshold", () => {
+    expect(intentFit(null, round)).toEqual({ points: 0, reason: "", missingData: true });
+    expect(intentFit(intent({ events: 4, recentEvents: 4 }), round).points).toBe(0);
+    expect(intentFit(intent({ workspaces: 2 }), round).points).toBe(0);
+  });
+
+  it("rewards recent activity, full for the last six months and half for older", () => {
+    // activity 8, confidence 8/13, focus 0.5: 10 × 0.615 × 0.75 = 4.6
+    expect(intentFit(intent(), round)).toEqual({ points: 5, reason: "Active in the past year", missingData: false });
+    // activity 4, confidence 4/9: 10 × 0.444 × 0.75 = 3.3
+    expect(intentFit(intent({ recentEvents: 0 }), round).points).toBe(3);
+  });
+
+  it("rewards activity at the founder's stage more", () => {
+    const atSeed = intentFit(intent({ byStage: { seed: 8 } }), round).points;
+    const elsewhere = intentFit(intent({ byStage: { series_b: 8 } }), round).points;
+    expect(atSeed).toBeGreaterThan(elsewhere);
+  });
+
+  it("says when the last quarter alone passes the threshold", () => {
+    expect(intentFit(intent({ activeThisQuarter: true }), round).reason).toBe("Active this quarter");
+  });
+
+  it("never takes points off and stays within its range", () => {
+    const busy = intentFit(intent({ events: 500, recentEvents: 500, byStage: { seed: 500 } }), round).points;
+    expect(busy).toBeLessThanOrEqual(COMPONENT_MAX.intent);
+    expect(intentFit(intent({ byStage: { growth: 8 }, bySector: { Proptech: 8 } }), { stage: "seed", sectors: ["AI"] }).points).toBeGreaterThan(0);
+  });
+});
+
 describe("scoreInvestor", () => {
-  it("adds the six components in order", () => {
+  it("adds the fit components in order, then the evidence components", () => {
     const inv = investor({
       stageCodes: "S",
       sectors: ["AI"],
@@ -289,6 +428,8 @@ describe("scoreInvestor", () => {
       ["cheque", 15],
       ["recency", 10],
       ["keywords", 10],
+      ["response", 0],
+      ["intent", 0],
     ]);
     expect(scored.score).toBe(100);
   });
@@ -296,6 +437,33 @@ describe("scoreInvestor", () => {
   it("gives a sparse record a low but non-zero score", () => {
     const scored = scoreInvestor({ ...input, sectors: ["AI"], geography: { kind: "region", value: "Europe" }, roundSizeUsd: 1_000_000 }, investor(), context);
     expect(scored.score).toBe(8 + 6 + 4 + 5 + 4 + 0);
+  });
+
+  it("adds evidence and keeps the score between 0 and 100", () => {
+    const evidence: OutcomeEvidence = {
+      baseReplyRate: 0.3,
+      investors: {
+        "ORG-00001": { response: response(40, 40), intent: intent() },
+        "ORG-00002": { response: response(0, 60), intent: null },
+      },
+    };
+    const withEvidence = { ...context, evidence };
+    const fitOnly = scoreInvestor(input, investor(), context).score;
+
+    const keen = scoreInvestor(input, investor(), withEvidence);
+    expect(keen.total).toBe(fitOnly + 8 + 5);
+    expect(keen.score).toBe(keen.total);
+
+    const quiet = scoreInvestor(input, investor({ id: "ORG-00002" }), withEvidence);
+    expect(quiet.total).toBe(fitOnly - 9);
+
+    const perfect = scoreInvestor(
+      { ...input, sectors: ["AI"], roundSizeUsd: 1_000_000, keywords: ["ai", "seed"] },
+      investor({ stageCodes: "S", sectors: ["AI"], chequeMinUsd: 100_000, investingNow: true, description: "AI seed" }),
+      withEvidence,
+    );
+    expect(perfect.total).toBeGreaterThan(100);
+    expect(perfect.score).toBe(100);
   });
 });
 
@@ -344,6 +512,34 @@ describe("rankInvestors", () => {
     expect(outcome.top[0]?.investor.id).toBe("ORG-3");
   });
 
+  it("lets evidence reorder investors only once it passes the threshold", () => {
+    const a = investor({ id: "ORG-A", stageCodes: "S", sectors: ["AI"] });
+    const b = investor({ id: "ORG-B", stageCodes: "S", sectors: ["AI"], sourceListCount: 2 });
+    const rank = (evidence: OutcomeEvidence) =>
+      rankInvestors({ ...input, sectors: ["AI"] }, [a, b], { ...context, evidence }, 10).top.map((s) => s.investor.id);
+
+    expect(rank(NO_EVIDENCE)).toEqual(["ORG-B", "ORG-A"]);
+    const thin = { baseReplyRate: 0.3, investors: { "ORG-A": { response: response(4, 4), intent: null } } };
+    expect(rank(thin)).toEqual(["ORG-B", "ORG-A"]);
+    const fewTeams = { baseReplyRate: 0.3, investors: { "ORG-A": { response: response(9, 9, 2), intent: null } } };
+    expect(rank(fewTeams)).toEqual(["ORG-B", "ORG-A"]);
+    const enough = { baseReplyRate: 0.3, investors: { "ORG-A": { response: response(5, 5), intent: null } } };
+    expect(rank(enough)).toEqual(["ORG-A", "ORG-B"]);
+  });
+
+  it("breaks a tie at 100 on the total before the cap", () => {
+    const perfect = { stageCodes: "S", sectors: ["AI"], chequeMinUsd: 100_000, investingNow: true, description: "AI seed" };
+    const a = investor({ id: "ORG-A", ...perfect });
+    const b = investor({ id: "ORG-B", ...perfect, sourceListCount: 5 });
+    const evidence = { baseReplyRate: 0.3, investors: { "ORG-A": { response: response(20, 20), intent: null } } };
+    const round = { ...input, sectors: ["AI" as const], roundSizeUsd: 1_000_000, keywords: ["ai", "seed"] };
+    const outcome = rankInvestors(round, [a, b], { ...context, evidence }, 10);
+    expect(outcome.top.map((s) => [s.investor.id, s.score])).toEqual([
+      ["ORG-A", 100],
+      ["ORG-B", 100],
+    ]);
+  });
+
   it("leaves out investors outside the pool", () => {
     const outcome = rankInvestors({ ...input, onlyWithData: true }, [weak, investor({ id: "ORG-9" })], context, 30);
     expect(outcome.inView).toBe(1);
@@ -358,7 +554,21 @@ describe("reasons", () => {
   ).parts;
 
   it("shows fits of 10+ and gaps of 4 or less, but not missing data", () => {
-    expect(reasonPills(parts)).toEqual({ fits: ["Seed"], gaps: ["Other sectors", "2010 fund"] });
+    expect(reasonPills(parts)).toEqual({ fits: ["Seed"], gaps: ["Other sectors", "2010 fund"], evidence: [] });
+  });
+
+  it("shows evidence with its signed points, and keeps it out of fits and gaps", () => {
+    const evidence = { baseReplyRate: 0.3, investors: { "ORG-00001": { response: response(0, 60), intent: intent({ activeThisQuarter: true }) } } };
+    const scored = scoreInvestor(input, investor({ stageCodes: "S" }), { ...context, evidence });
+    expect(reasonPills(scored.parts)).toEqual({
+      fits: ["Seed"],
+      gaps: [],
+      evidence: [
+        { component: "response", label: "Few replies recorded", points: -9 },
+        { component: "intent", label: "Active this quarter", points: 5 },
+      ],
+    });
+    expect(pipelineReasons(scored.parts)).toContainEqual({ label: "Few replies recorded", points: -9 });
   });
 
   it("passes every labelled component to the pipeline", () => {

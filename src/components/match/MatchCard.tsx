@@ -4,7 +4,7 @@ import { InvestorAvatar } from "@/components/site/InvestorAvatar";
 import { WebsiteLink } from "@/components/directory/WebsiteLink";
 import { SaveButton } from "@/components/shortlist/SaveButton";
 import { typeAndLocation, type DirectoryInvestor } from "@/lib/directory/types";
-import { reasonPills, type ScoredInvestor } from "@/lib/match/score";
+import { COMPONENT_LABEL, reasonPills, signedPoints, type ScoredInvestor } from "@/lib/match/score";
 import { ScoreBar, ScoreRing } from "./ScoreGraphics";
 import s from "./match.module.css";
 
@@ -23,7 +23,7 @@ export function MatchCard({
   pipeline: boolean;
 }) {
   const { investor, score, parts } = match;
-  const { fits, gaps } = reasonPills(parts);
+  const { fits, gaps, evidence } = reasonPills(parts);
   return (
     <li className={s.card}>
       <ScoreRing score={score} />
@@ -42,11 +42,21 @@ export function MatchCard({
         {investor.website ? <WebsiteLink href={investor.website} investorName={investor.name} /> : null}
       </div>
       <ScoreBar parts={parts} />
-      {fits.length + gaps.length > 0 ? (
+      {fits.length + evidence.length + gaps.length > 0 ? (
         <ul className={s.pills} aria-label="Why this score">
           {fits.map((f) => (
             <li key={`fit-${f}`} className={s.fit}>
               {f}
+            </li>
+          ))}
+          {evidence.map((e) => (
+            <li key={`evidence-${e.component}`} className={e.points < 0 ? s.signalLow : s.signal}>
+              <span className="visually-hidden">{COMPONENT_LABEL[e.component]}: </span>
+              {e.label}
+              <span className={`${s.signalPoints} num`}>
+                {signedPoints(e.points)}
+                <span className="visually-hidden"> points</span>
+              </span>
             </li>
           ))}
           {gaps.map((g) => (

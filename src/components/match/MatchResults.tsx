@@ -9,15 +9,20 @@ import { integer } from "@/lib/format";
 import { matchHref } from "@/lib/match/params";
 import { STRONG_MATCH_SCORE, rankInvestors, type MatchInput } from "@/lib/match/score";
 import { matchContext } from "@/lib/match/server";
+import { getOutcomeEvidence } from "@/lib/outcomes/evidence";
 import { MatchCard } from "./MatchCard";
 import { ScoreLegend } from "./ScoreGraphics";
 import s from "./match.module.css";
 
-/** Ranks the whole directory for `input` and lists the top results the viewer's plan allows. */
+/**
+ * Ranks the whole directory for `input`, with the published outcome evidence, and lists the
+ * top results the viewer's plan allows.
+ */
 export async function MatchResults({ input, data, viewer }: { input: MatchInput; data: DirectoryData; viewer: Viewer | null }) {
   const limit = viewer?.limits.matchResults ?? FREE_LIMITS.matchResults;
-  const outcome = rankInvestors(input, data.investors, matchContext(data), limit);
-  const savedIds = new Set(viewer ? await getShortlistedIds(viewer.user.id) : []);
+  const [evidence, shortlisted] = await Promise.all([getOutcomeEvidence(), viewer ? getShortlistedIds(viewer.user.id) : []]);
+  const outcome = rankInvestors(input, data.investors, matchContext(data, evidence), limit);
+  const savedIds = new Set(shortlisted);
   const here = matchHref(input);
   const signInHref = viewer ? null : authHrefs(here).signIn;
   const [firstWorkspace, ...otherWorkspaces] = viewer?.pipelineWorkspaces ?? [];

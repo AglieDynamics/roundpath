@@ -13,13 +13,16 @@ import site from "@/components/site/site.module.css";
 import { ButtonLink } from "@/components/ui/Button";
 import { getDirectoryData } from "@/lib/directory/investors";
 import { getViewer } from "@/lib/directory/viewer";
+import { integer } from "@/lib/format";
 import { DEFAULT_MATCH_INPUT, hasMatchParams, matchHref, parseMatchParams } from "@/lib/match/params";
+import { componentRange } from "@/lib/match/score";
 import { getMatchProfile } from "@/lib/match/server";
+import { MIN_EVIDENCE_OUTCOMES, MIN_EVIDENCE_WORKSPACES } from "@/lib/outcomes/model";
 
 export const metadata: Metadata = {
   title: "Match",
   description:
-    "Rank every investor in the RoundPath directory against your round: stage, sector, geography, cheque size, fund vintage and keywords.",
+    "Rank every investor in the RoundPath directory against your round: stage, sector, geography, cheque size, fund vintage, keywords, and how often they reply and how active they are.",
 };
 
 async function MatchWorkbench({ searchParams }: Pick<PageProps<"/match">, "searchParams">) {
@@ -61,7 +64,8 @@ export default function MatchPage({ searchParams }: PageProps<"/match">) {
     <>
       <PageBand kicker="Match" title="Find the investors who fit your round">
         Every investor in the directory, ranked on stage, sector, geography, cheque size, fund vintage and your
-        keywords. Change anything and the ranking updates.
+        keywords, then on how often they reply and how active they are once RoundPath has enough outcomes on record.
+        Change anything and the ranking updates.
       </PageBand>
       <div className={`wrap ${site.main}`}>
         <SectionError title="Match didn’t load">
@@ -71,7 +75,13 @@ export default function MatchPage({ searchParams }: PageProps<"/match">) {
         </SectionError>
         <p className={s.footnote}>
           Scores add stage 25, sector 25, geography 15, cheque size 15, recency 10 and keywords 10. Missing data earns a
-          small neutral score. A score is a fit on paper, not evidence of interest.
+          small neutral score. Two more parts learn from outcomes founders and investors record on RoundPath: response,{" "}
+          <span className="num">{componentRange("response")}</span>, for how often an investor replies, and intent,{" "}
+          <span className="num">{componentRange("intent")}</span>, for their meetings and investments in the past year.
+          Each counts only once it rests on at least <span className="num">{integer(MIN_EVIDENCE_OUTCOMES)}</span>{" "}
+          outcomes from at least <span className="num">{integer(MIN_EVIDENCE_WORKSPACES)}</span> different teams, and
+          uses counts only, never names or messages. Scores stay between 0 and 100. A score is a guide to fit, not a
+          promise of interest.
         </p>
       </div>
       <BackToTop />

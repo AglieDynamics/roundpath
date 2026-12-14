@@ -4,13 +4,18 @@ import { getDb } from "@/db";
 import { matchProfiles } from "@/db/schema";
 import { getDirectoryData } from "@/lib/directory/investors";
 import type { DirectoryData } from "@/lib/directory/types";
+import { getOutcomeEvidence } from "@/lib/outcomes/evidence";
+import type { OutcomeEvidence } from "@/lib/outcomes/model";
 import type { PipelineCandidate } from "@/lib/raise/add-investors";
 import { fromMatchProfile, toMatchProfile } from "./params";
 import { pipelineReasons, scoreInvestor, type MatchInput, type ScoringContext } from "./score";
 
-/** Scoring context: the directory's country-to-region map and the year it was loaded in. */
-export function matchContext(data: DirectoryData): ScoringContext {
-  return { countryRegion: data.countryRegion, currentYear: data.asOfYear };
+/**
+ * Scoring context: the directory's country-to-region map, the year it was loaded in, and the
+ * published outcome evidence for the response and intent layers.
+ */
+export function matchContext(data: DirectoryData, evidence: OutcomeEvidence): ScoringContext {
+  return { countryRegion: data.countryRegion, currentYear: data.asOfYear, evidence };
 }
 
 /** The last Match input the person ran, or null when they have none saved. */
@@ -32,9 +37,9 @@ export async function saveMatchProfile(userId: string, input: MatchInput): Promi
  * Ids the directory doesn't list are dropped.
  */
 export async function pipelineCandidates(investorIds: readonly string[], input: MatchInput | null): Promise<PipelineCandidate[]> {
-  const data = await getDirectoryData();
+  const [data, evidence] = await Promise.all([getDirectoryData(), getOutcomeEvidence()]);
   const wanted = new Set(investorIds);
-  const context = matchContext(data);
+  const context = matchContext(data, evidence);
   return data.investors
     .filter((inv) => wanted.has(inv.id))
     .map((inv) => {

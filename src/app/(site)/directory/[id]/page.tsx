@@ -7,14 +7,19 @@ import { SectionError } from "@/components/site/SectionError";
 import { authHrefs } from "@/components/site/SignInNotice";
 import site from "@/components/site/site.module.css";
 import { PageSkeleton } from "@/components/ui/States";
-import { getInvestorProfile } from "@/lib/directory/investors";
+import { getInvestorActivity, getInvestorProfile } from "@/lib/directory/investors";
 import { getShortlistedIds } from "@/lib/directory/shortlist";
 import { investorIdSchema } from "@/lib/directory/types";
 import { getViewer } from "@/lib/directory/viewer";
 
-async function profileFor(id: string) {
+function parseId(id: string): string | null {
   const parsed = investorIdSchema.safeParse(id);
-  return parsed.success ? getInvestorProfile(parsed.data) : null;
+  return parsed.success ? parsed.data : null;
+}
+
+async function profileFor(id: string) {
+  const investorId = parseId(id);
+  return investorId ? getInvestorProfile(investorId) : null;
 }
 
 export async function generateMetadata({ params }: PageProps<"/directory/[id]">): Promise<Metadata> {
@@ -29,11 +34,13 @@ export async function generateMetadata({ params }: PageProps<"/directory/[id]">)
 
 async function InvestorContent({ params }: Pick<PageProps<"/directory/[id]">, "params">) {
   const { id } = await params;
-  const [investor, viewer] = await Promise.all([profileFor(id), getViewer()]);
+  const investorId = parseId(id);
+  if (!investorId) notFound();
+  const [investor, activity, viewer] = await Promise.all([getInvestorProfile(investorId), getInvestorActivity(investorId), getViewer()]);
   if (!investor) notFound();
   const saved = viewer ? (await getShortlistedIds(viewer.user.id)).includes(investor.id) : false;
   const signInHref = viewer ? null : authHrefs(`/directory/${investor.id}`).signIn;
-  return <InvestorProfileView investor={investor} saved={saved} signInHref={signInHref} />;
+  return <InvestorProfileView investor={investor} activity={activity} saved={saved} signInHref={signInHref} />;
 }
 
 function ProfileFallback() {

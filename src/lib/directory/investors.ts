@@ -3,6 +3,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { getDb } from "@/db";
 import { investorStats, investors } from "@/db/schema";
+import { OUTCOMES_CACHE_TAG } from "@/lib/outcomes/evidence";
+import type { PublishedStats } from "@/lib/outcomes/model";
 import { buildFacets, countryRegionMap, type DirectoryData, type DirectoryInvestor } from "./types";
 
 /** Tag on every cached read of the investors table; revalidate it after the directory is reloaded. */
@@ -76,8 +78,6 @@ export type InvestorProfile = DirectoryInvestor & {
   /** The profile was checked against the firm's own site. */
   profileChecked: boolean;
   updatedAt: Date;
-  /** Reply behaviour recorded on RoundPath, counts only. Null until there is any. */
-  activity: { intros: number; replies: number; meetings: number; passes: number; investments: number } | null;
 };
 
 /** One investor with every field the directory holds, or null when missing or opted out. */
@@ -92,16 +92,13 @@ export async function getInvestorProfile(id: string): Promise<InvestorProfile | 
       investingFlag,
       nameTruncated: sql<boolean>`coalesce(${investors.extra}->>'tr' = '1', false)`,
       profileChecked: sql<boolean>`coalesce(${investors.extra}->>'rs' = '1', false)`,
-      stats: investorStats,
     })
     .from(investors)
-    .leftJoin(investorStats, eq(investorStats.investorId, investors.id))
     .where(and(eq(investors.id, id), eq(investors.optedOut, false)))
     .limit(1);
   if (!row) return null;
 
   const inv = row.investor;
-  const stats = row.stats;
   return {
     id: inv.id,
     name: inv.name,
@@ -132,15 +129,29 @@ export async function getInvestorProfile(id: string): Promise<InvestorProfile | 
     nameTruncated: row.nameTruncated,
     profileChecked: row.profileChecked,
     updatedAt: inv.updatedAt,
-    activity:
-      stats && stats.intros + stats.replies + stats.meetings + stats.passes + stats.investments > 0
-        ? {
-            intros: stats.intros,
-            replies: stats.replies,
-            meetings: stats.meetings,
-            passes: stats.passes,
-            investments: stats.investments,
-          }
-        : null,
   };
+}
+
+/**
+ * What founders and investors recorded with an investor on RoundPath, as counts. The rollup
+ * keeps a row only for investors past the evidence threshold, so null means there is nothing
+ * that may be shown. Cached briefly, apart from the profile, so new outcomes show soon.
+ */
+export async function getInvestorActivity(id: string): Promise<PublishedStats | null> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(OUTCOMES_CACHE_TAG);
+
+  const [row] = await getDb()
+    .select({
+      intros: investorStats.intros,
+      replies: investorStats.replies,
+      meetings: investorStats.meetings,
+      passes: investorStats.passes,
+      investments: investorStats.investments,
+    })
+    .from(investorStats)
+    .where(eq(investorStats.investorId, id))
+    .limit(1);
+  return row ?? null;
 }

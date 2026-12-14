@@ -93,6 +93,14 @@
 .legend [data-component="keywords"] {
   background: color-mix(in srgb, var(--mute) 32%, var(--bg));
 }
+/* Evidence components adjust the score rather than fill the bar: the legend shows them as pills. */
+.legend [data-component="response"],
+.legend [data-component="intent"] {
+  width: 16px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--acc) 40%, var(--line));
+  background: color-mix(in srgb, var(--acc) 10%, var(--card));
+}
 
 .list {
   display: grid;
@@ -260,6 +268,34 @@
 .gap {
   border: 1px dashed var(--line);
   color: var(--mute);
+}
+
+/* Evidence pills: what investors did on RoundPath, with the points it moved the score. */
+.signal,
+.signalLow {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.signal {
+  border: 1px solid color-mix(in srgb, var(--acc) 40%, var(--line));
+  background: color-mix(in srgb, var(--acc) 8%, var(--card));
+  color: var(--ink);
+}
+.signalLow {
+  border: 1px dashed color-mix(in srgb, var(--warn) 50%, var(--line));
+  color: var(--mute);
+}
+.signalPoints {
+  font-weight: 700;
+  color: var(--acc);
+}
+.signalLow .signalPoints {
+  color: var(--warn);
 }
 
 .footnote {
