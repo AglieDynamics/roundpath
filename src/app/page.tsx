@@ -60,10 +60,10 @@ const INTAKE = [
 ] as const;
 
 const PHASES = [
-  ["Weeks 1–6", "Paywall and Raise CRM", "Accounts, plans, the investor pipeline from Match, tracked deck links and the submission tracker.", "30 paying founders"],
-  ["Weeks 7–12", "Paid evaluations", "File uploads, Premium orders, the named reviewer roster, gate timeline and verification pages.", "20 Premium orders delivered on time"],
-  ["Weeks 13–18", "Portfolio and pitch intake", "Deal pipeline, embeddable form, validation and scoring, positions and founder update links.", "10 investor workspaces receiving applications"],
-  ["Weeks 19–24", "API and LP reporting", "Public API with webhooks and a sandbox, HubSpot and Zapier, fund metrics, LP reporting and portal.", "3 investors integrated with their own site or CRM"],
+  ["Weeks 1–6", "Paywall and Raise CRM", "Accounts, plans, the investor pipeline from Match, tracked deck links and the submission tracker."],
+  ["Weeks 7–12", "Paid evaluations", "File uploads, Premium orders, the named reviewer roster, gate timeline and verification pages."],
+  ["Weeks 13–18", "Portfolio and pitch intake", "Deal pipeline, embeddable form, validation and scoring, positions and founder update links."],
+  ["Weeks 19–24", "API and LP reporting", "Public API with webhooks and a sandbox, HubSpot and Zapier, fund metrics, LP reporting and portal."],
 ] as const;
 
 function FeatureList({ items }: { items: readonly (readonly [string, string])[] }) {
@@ -144,9 +144,8 @@ export default function Home() {
               One investor graph, seen from both sides.
             </h2>
             <p className={s.lead}>
-              Both workspaces sit on top of today’s free directory and matching, and reuse the same Matching
-              Engine and Evaluate module. A founder’s submission and an investor’s deal are the same record seen
-              from two sides.
+              Both build on the free investor directory and Match, and share the same evaluations. A founder’s
+              submission and an investor’s deal are the same record, seen from both sides.
             </p>
             <div className={s.duo}>
               <article className={s.side} aria-labelledby="duo-raise">
@@ -462,18 +461,17 @@ export default function Home() {
           <div className="wrap">
             <p className={s.kicker}>Roadmap</p>
             <h2 id="road-title" className={s.h2}>
-              Shipping in four phases, each one earned.
+              Shipping in four phases.
             </h2>
             <p className={s.lead}>
-              About 24 weeks in all. Each phase ends with paying customers before the next one starts.
+              About 24 weeks in all. Early access teams get each part as it ships.
             </p>
             <ol className={s.road}>
-              {PHASES.map(([weeks, title, text, gate]) => (
+              {PHASES.map(([weeks, title, text]) => (
                 <li key={title}>
                   <span className={s.weeks}>{weeks}</span>
                   <h3>{title}</h3>
                   <p>{text}</p>
-                  <p className={s.gateLine}>Moves on at: {gate}</p>
                 </li>
               ))}
             </ol>

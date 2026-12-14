@@ -74,7 +74,7 @@ export function Pricing() {
                 ))}
               </ul>
               <a href="#access" className={plan.id === "free" ? s.btnGhost : s.btn}>
-                {plan.trial === "demo" ? "Book a demo" : plan.id === "free" ? "Join the waitlist" : "Start with early access"}
+                {plan.trial === "demo" ? "Book a demo" : "Request early access"}
               </a>
             </article>
           );
