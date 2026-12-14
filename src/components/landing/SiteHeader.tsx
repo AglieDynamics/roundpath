@@ -87,9 +87,9 @@ export function SiteHeader() {
         <Link href="/sign-in" className={s.signIn}>
           Sign in
         </Link>
-        <a href="#access" className={`${s.btn} ${s.headerCta}`} onClick={() => setOpen(false)}>
-          Request early access
-        </a>
+        <Link href="/sign-up?next=%2Fapp" className={`${s.btn} ${s.headerCta}`} onClick={() => setOpen(false)}>
+          Create a free account
+        </Link>
         <button
           ref={toggleRef}
           type="button"

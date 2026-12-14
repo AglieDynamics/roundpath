@@ -31,10 +31,10 @@ export function AccessForm() {
           <span className={s.doneIcon}>
             <CheckIcon size={22} />
           </span>
-          <h3>You’re on the list</h3>
+          <h3>Thanks, we’ll be in touch</h3>
           <p>
-            We’ll write to <b>{state.email}</b> when your workspace is ready to try. Early customers start with a
-            14-day trial and a call with the team.
+            We’ll write to <b>{state.email}</b> within one business day to set up a time. You can also create a free
+            account and start a 14-day trial right away.
           </p>
         </div>
       </div>
@@ -121,7 +121,7 @@ export function AccessForm() {
 
       <div className={s.formFoot}>
         <button type="submit" className={s.btn} disabled={pending}>
-          {pending ? "Sending…" : "Request early access"}
+          {pending ? "Sending…" : "Send request"}
         </button>
         <p>We use your details only to contact you about RoundPath. No newsletter.</p>
       </div>

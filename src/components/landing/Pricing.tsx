@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { annualPrice, PLANS, PREMIUM_REVIEW_PRICES, type PlanDefinition } from "@/lib/plans";
 import s from "./landing.module.css";
@@ -73,9 +74,15 @@ export function Pricing() {
                   <li key={f}>{f}</li>
                 ))}
               </ul>
-              <a href="#access" className={plan.id === "free" ? s.btnGhost : s.btn}>
-                {plan.trial === "demo" ? "Book a demo" : plan.id === "free" ? "Join the waitlist" : "Start with early access"}
-              </a>
+              {plan.trial === "demo" ? (
+                <a href="#demo" className={s.btn}>
+                  Book a demo
+                </a>
+              ) : (
+                <Link href="/sign-up?next=%2Fapp" className={plan.id === "free" ? s.btnGhost : s.btn}>
+                  {plan.trial === "14_days" ? "Start a 14-day trial" : "Create a free account"}
+                </Link>
+              )}
             </article>
           );
         })}

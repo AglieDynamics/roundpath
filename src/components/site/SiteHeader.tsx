@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/session";
 import { SiteHeaderBar } from "./SiteHeaderBar";
 import s from "./site.module.css";
 
-/** Sign in, or a way back into the app; reads the session, so it renders inside Suspense. */
+/** Sign in and sign up, or a way back into the app; reads the session, so it renders inside Suspense. */
 async function AccountLink() {
   const user = await getCurrentUser();
   if (user) {
@@ -17,9 +17,14 @@ async function AccountLink() {
     );
   }
   return (
-    <Link href="/sign-in" className={s.signIn}>
-      Sign in
-    </Link>
+    <>
+      <Link href="/sign-in" className={s.signIn}>
+        Sign in
+      </Link>
+      <ButtonLink href="/sign-up?next=%2Fapp" size="small">
+        Create a free account
+      </ButtonLink>
+    </>
   );
 }
 
