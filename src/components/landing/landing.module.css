@@ -145,7 +145,8 @@
 .signIn + .headerCta {
   margin-left: 0;
 }
-.navSignIn {
+/* As specific as `.nav a`, which would otherwise show the menu's copy of Sign in on desktop. */
+.nav .navSignIn {
   display: none;
 }
 .menuToggle {
@@ -1304,6 +1305,22 @@
   max-width: 110ch;
   display: grid;
   gap: 8px;
+}
+.legalNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.legalNav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--mute);
+  font-weight: 600;
+  text-decoration: none;
+}
+.legalNav a:hover {
+  color: var(--ink);
 }
 .priceNote {
   margin-top: 20px;

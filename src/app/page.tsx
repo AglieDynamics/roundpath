@@ -2,6 +2,7 @@ import Image from "next/image";
 import { AccessForm } from "@/components/landing/AccessForm";
 import { BackToTop } from "@/components/landing/BackToTop";
 import { ArrowIcon, CheckIcon, CrossIcon, LoopIcon } from "@/components/landing/icons";
+import { LegalLinks } from "@/components/landing/LegalLinks";
 import { Pricing } from "@/components/landing/Pricing";
 import { SiteHeader } from "@/components/landing/SiteHeader";
 import s from "@/components/landing/landing.module.css";
@@ -542,6 +543,7 @@ export default function Home() {
               or a valuation for accounting or tax.
             </p>
             <p>© RoundPath.tech</p>
+            <LegalLinks />
           </div>
         </div>
       </footer>

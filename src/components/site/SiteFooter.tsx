@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { LEGAL_PAGES } from "@/lib/legal";
 import s from "./site.module.css";
 
 export function SiteFooter() {
@@ -33,6 +34,13 @@ export function SiteFooter() {
           <p>
             RoundPath is a software provider. It does not arrange deals or advise on investments. © RoundPath.tech
           </p>
+          <nav className={s.legalNav} aria-label="Legal">
+            {LEGAL_PAGES.map((page) => (
+              <Link key={page.href} href={page.href}>
+                {page.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

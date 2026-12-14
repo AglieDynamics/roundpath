@@ -510,3 +510,61 @@
     justify-content: flex-start;
   }
 }
+
+/* ---------- deleting a workspace or an account ---------- */
+.confirmValue {
+  font: 600 14.5px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.deleteGroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+}
+.deleteGroup {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--zone);
+  font-size: 14.5px;
+}
+.deleteGroup h3 {
+  font: 600 13.5px var(--font-text);
+  letter-spacing: 0;
+  color: var(--mute);
+}
+.deleteGroup ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deleteGroup li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 10px;
+  min-height: 40px;
+}
+.deleteGroup li b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.deleteGroup a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.blockers {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}

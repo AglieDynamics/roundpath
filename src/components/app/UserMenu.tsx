@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { LEGAL_PAGES } from "@/lib/legal";
 import s from "./app.module.css";
 
 /** The account menu; `isStaff` adds the RoundPath review console for reviewers on the roster. */
@@ -35,6 +36,13 @@ export function UserMenu({ name, email, isStaff = false }: { name: string; email
         <Link href="/account">Your account</Link>
         {isStaff ? <Link href="/review">Review queue</Link> : null}
         <Link href="/onboarding">New workspace</Link>
+        <div className={s.divider} />
+        {LEGAL_PAGES.map((page) => (
+          <Link key={page.href} href={page.href}>
+            {page.label}
+          </Link>
+        ))}
+        <div className={s.divider} />
         <button
           type="button"
           disabled={signingOut}
