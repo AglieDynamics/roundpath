@@ -126,10 +126,10 @@ export default function Home() {
             </div>
             <div className={s.heroShot}>
               <Image
-                src="/img/hero-mockup.png"
+                src="/img/hero-product.png"
                 alt="A laptop with three RoundPath screens floating above it, the front one showing Match with 84 strong investor matches for a seed round."
-                width={2400}
-                height={1600}
+                width={1336}
+                height={1336}
                 sizes="(max-width: 980px) 92vw, 600px"
                 loading="eager"
                 fetchPriority="high"

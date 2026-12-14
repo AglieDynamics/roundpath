@@ -349,14 +349,10 @@
 }
 
 /* ---------- hero product shot ---------- */
-/* The 3:2 mockup has wide transparent side margins; a square cover crop
-   trims only those, so the laptop fills the column. */
 .heroShot img {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
 }
 @media (max-width: 980px) {
   .heroShot {
