@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ScrollStrip } from "@/components/ui/ScrollStrip";
 import type { WorkspaceKind } from "@/lib/entitlements";
 import s from "./settings.module.css";
 
@@ -36,12 +37,12 @@ export function SettingsNav({
       : []),
   ];
   return (
-    <nav className={s.subnav} aria-label="Settings">
+    <ScrollStrip label="Settings" activeKey={pathname} className={s.subnavStrip} listClassName={s.subnav}>
       {items.map((item) => (
         <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
           {item.label}
         </Link>
       ))}
-    </nav>
+    </ScrollStrip>
   );
 }

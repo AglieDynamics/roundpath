@@ -72,6 +72,14 @@ describe("runSubmissionChecks", () => {
   });
 });
 
+describe("thesisCheck", () => {
+  it("says there was nothing to compare without a thesis", () => {
+    const result = runSubmissionChecks({ ...base, thesis: null });
+    expect(result.checks.find((c) => c.check === "thesis")).toEqual({ check: "thesis", ok: true, message: "No thesis set, so nothing to compare" });
+    expect(result.outOfThesis).toBe(false);
+  });
+});
+
 describe("thesisMisses", () => {
   it("is empty without a thesis", () => {
     expect(thesisMisses(null, { ...app, stage: "growth" })).toEqual([]);

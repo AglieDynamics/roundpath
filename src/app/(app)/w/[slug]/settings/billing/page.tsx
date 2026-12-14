@@ -39,18 +39,31 @@ function liveSubscription(row: SubscriptionRow | null): LiveSubscription | null 
   return { plan: row.plan, interval: row.interval, extraSeats: Math.max(0, row.seats - included) };
 }
 
-function statusDetail(state: BillingState, ctx: WorkspaceContext, row: SubscriptionRow | null): string {
+/**
+ * What the plan's state means, in a sentence. "Manage billing" is named only when the button is
+ * on the page; a plan with no Stripe subscription says nothing is billed.
+ */
+function statusDetail(
+  state: BillingState,
+  ctx: WorkspaceContext,
+  row: SubscriptionRow | null,
+  live: LiveSubscription | null,
+  canManage: boolean,
+): string {
   const { access } = ctx;
   const planName = PLANS[access.plan].name;
   switch (state) {
     case "trial":
       return `Full ${planName} access until ${date(access.trial?.endsAt)}. Choose a plan before then to keep it; after the trial the workspace stays readable for ${READ_ONLY_DAYS_AFTER_DOWNGRADE} days.`;
     case "active":
-      return `Billed ${row?.interval === "year" ? "annually" : "monthly"} through Stripe. Invoices, payment method and cancellation are in Manage billing.`;
+      if (!live) return `${planName} is active without a Stripe subscription, so nothing is billed here.`;
+      return `Billed ${live.interval === "year" ? "annually" : "monthly"} through Stripe.${canManage ? " Invoices, payment method and cancellation are in Manage billing." : ""}`;
     case "canceling":
       return `Your plan stays active until ${date(row?.currentPeriodEnd)}. After that the workspace is read-only for ${READ_ONLY_DAYS_AFTER_DOWNGRADE} days, with full export.`;
     case "past_due":
-      return "Your last payment didn’t go through. Stripe will try again; update your payment method in Manage billing to keep full access.";
+      return canManage
+        ? "Your last payment didn’t go through. Stripe will try again; update your payment method in Manage billing to keep full access."
+        : "Your last payment didn’t go through. Stripe will try again; an owner can update the payment method here to keep full access.";
     case "read_only":
       return `Your ${planName} plan has ended. Everything stays visible and exportable until ${date(access.readOnlyUntil)}. Choose a plan to make changes again.`;
     case "free":
@@ -61,15 +74,17 @@ function statusDetail(state: BillingState, ctx: WorkspaceContext, row: Subscript
 }
 
 function dateFact(state: BillingState, access: Access, row: SubscriptionRow | null): { label: string; value: string } | null {
+  // Period dates come from Stripe; a plan without a billing period has none to show.
+  const periodEnd = row?.currentPeriodEnd ?? null;
   switch (state) {
     case "trial":
       return { label: "Trial ends", value: date(access.trial?.endsAt) };
     case "active":
-      return { label: "Renews on", value: date(row?.currentPeriodEnd) };
+      return periodEnd ? { label: "Renews on", value: date(periodEnd) } : null;
     case "canceling":
-      return { label: "Ends on", value: date(row?.currentPeriodEnd) };
+      return periodEnd ? { label: "Ends on", value: date(periodEnd) } : null;
     case "past_due":
-      return { label: "Period ends", value: date(row?.currentPeriodEnd) };
+      return periodEnd ? { label: "Period ends", value: date(periodEnd) } : null;
     case "read_only":
       return { label: "Read-only until", value: date(access.readOnlyUntil) };
     case "free":
@@ -130,6 +145,8 @@ async function Billing({
   const anyOnSale = planOptions.some((p) => p.available.month || p.available.year);
   const canManage = isOwner && stripeConnected() && Boolean(row?.stripeCustomerId);
   const seatsInUse = usage.members + usage.pendingInvites;
+  // The paid plan the workspace is on (Stripe or not), so its card reads "Current plan".
+  const currentPlan = live?.plan ?? (access.mode === "full" && !access.trial && isPaidPlan(access.plan) ? access.plan : null);
   const canChangeSeats =
     isOwner && live?.plan === "investor_fund" && checkoutPrices("investor_fund", live.interval)?.seatPriceId != null;
 
@@ -139,9 +156,9 @@ async function Billing({
       <Stack>
         <CheckoutNotice slug={slug} result={typeof checkout === "string" ? checkout : undefined} live={live} />
         {isOwner && !allOnSale ? (
-          <Alert title={anyOnSale ? "Some plans aren’t on sale yet" : "Billing isn’t connected yet"}>
-            Paid plans can be bought once Stripe is set up for them; until then “Choose plan” stays off. Free trials
-            work now.
+          <Alert title={anyOnSale ? "Some plans aren’t on sale yet" : "Card payments aren’t connected yet"}>
+            Plans can be bought here once Stripe is set up for them; until then their “Choose plan” button stays off.
+            {access.canStartTrial ? " Free trials work now." : ""}
           </Alert>
         ) : null}
 
@@ -152,7 +169,7 @@ async function Billing({
                 {PLANS[access.plan].name}
                 <Pill tone={STATE_TONE[state]}>{BILLING_STATE_LABEL[state]}</Pill>
               </h2>
-              <p>{statusDetail(state, ctx, row)}</p>
+              <p>{statusDetail(state, ctx, row, live, canManage)}</p>
             </div>
             {isOwner && (access.canStartTrial || canManage) ? (
               <div className={s.actionWrap}>
@@ -164,7 +181,7 @@ async function Billing({
           <dl className={s.facts}>
             <div>
               <dt>Billing</dt>
-              <dd>{live ? (live.interval === "year" ? "Annual" : "Monthly") : access.trial ? "Trial, no card" : "None"}</dd>
+              <dd>{live ? (live.interval === "year" ? "Annual" : "Monthly") : access.trial ? "Trial, no card" : "Nothing billed"}</dd>
             </div>
             <div>
               <dt>Seats</dt>
@@ -203,6 +220,7 @@ async function Billing({
           plans={planOptions}
           isOwner={isOwner}
           subscription={live}
+          currentPlan={currentPlan}
           trialPlan={access.trial?.plan ?? null}
           seatsInUse={seatsInUse}
           demoPrefill={{ name: ctx.user.name, email: ctx.user.email, firm: ctx.workspace.name }}

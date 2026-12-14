@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { beginDeckUploadAction, finishDeckUploadAction } from "@/app/(app)/w/[slug]/raise/decks/actions";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { TextField } from "@/components/ui/Field";
+import { FileField, TextField } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/States";
 import { countPdfPages } from "@/components/viewer/pdfjs";
 import { fileSize, integer, percent } from "@/lib/format";
@@ -160,10 +160,9 @@ function UploadDeckForm({ slug, onDone }: { slug: string; onDone: () => void }) 
       }}
     >
       {error ? <Alert tone="error">{error}</Alert> : null}
-      <TextField
+      <FileField
         label="Deck file"
         name="file"
-        type="file"
         accept="application/pdf,.pdf"
         hint={RULE.label}
         disabled={busy}

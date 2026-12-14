@@ -8,7 +8,7 @@ import {
 } from "@/app/(app)/w/[slug]/raise/data-room/actions";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { TextField } from "@/components/ui/Field";
+import { FileField } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/States";
 import { fileSize, percent } from "@/lib/format";
 import { dataRoomContentType, fitsQuota, labelFromFilename, type DataRoomContentType } from "@/lib/raise/data-room-rules";
@@ -192,10 +192,9 @@ function UploadForm({
         if (uploadable.length > 0 && !overQuota) void run();
       }}
     >
-      <TextField
+      <FileField
         label="Files"
         name="files"
-        type="file"
         multiple
         accept={ACCEPT}
         hint={`${RULE.label}. ${fileSize(remainingBytes)} free.`}

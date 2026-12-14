@@ -150,9 +150,14 @@ export function PitchFormSettingsForm({
             error={errors.accentColor}
             onChange={(e) => setAccent(e.currentTarget.value.trim())}
           />
-          <Button variant="ghost" onClick={() => setAccent("")} disabled={disabled || accent === ""}>
-            Use RoundPath colours
-          </Button>
+          {/* While no colour is set the form already uses RoundPath's, so say so instead of a faded, disabled button. */}
+          {accent === "" ? (
+            <span className={s.accentNote}>Using RoundPath colours</span>
+          ) : (
+            <Button variant="ghost" onClick={() => setAccent("")} disabled={disabled}>
+              Use RoundPath colours
+            </Button>
+          )}
         </div>
         <p className={s.preview}>
           {/* The investor's colour and the text colour computed for it: the only inline style here. */}

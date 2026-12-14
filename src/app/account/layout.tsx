@@ -15,12 +15,14 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
             <Image src="/brand/mark.png" alt="" width={28} height={28} />
           </Link>
           <span className={a.title}>Account</span>
-          <AccountNav />
           <div className={app.right}>
             <ButtonLink href="/app" variant="secondary">
               Your workspaces
             </ButtonLink>
           </div>
+        </div>
+        <div className={`wrap ${app.navRow}`}>
+          <AccountNav />
         </div>
       </header>
       <main className={`wrap ${app.main}`}>

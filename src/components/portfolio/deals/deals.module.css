@@ -305,6 +305,14 @@ fieldset.formGrid {
   margin: 0;
   padding: 0;
 }
+/* The document upload sits in the narrow side column: file and label stack. */
+.uploadFields {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
 .wide {
   grid-column: 1 / -1;
 }

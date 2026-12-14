@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { initials } from "@/components/settings/initials";
+import { initials } from "@/lib/initials";
 import { InviteActions } from "@/components/settings/InviteActions";
 import { InviteForm } from "@/components/settings/InviteForm";
 import { LeaveWorkspace } from "@/components/settings/LeaveWorkspace";

@@ -226,6 +226,17 @@ describe("computeVehicleMetrics", () => {
     expect(metrics.shortHistory).toBe(false);
   });
 
+  it("leaves IRR blank while nothing came back and every holding is at cost", () => {
+    const atCost = computeVehicleMetrics({
+      asOf: "2024-12-31",
+      flows: [flow({ id: "f", kind: "investment", amount: 500_000, flowDate: "2024-03-15" })],
+      positions: [position({ id: "p", cost: 500_000, investedOn: "2024-03-15" })],
+    });
+    expect(atCost.gross.tvpi).toBe(1);
+    expect(atCost.gross.irr).toBeNull();
+    expect(atCost.net.irr).toBeNull();
+  });
+
   it("returns null multiples without paid-in capital", () => {
     const empty = computeVehicleMetrics({ asOf: "2024-12-31", flows: [], positions: [] });
     expect(empty.gross).toMatchObject({ paidIn: 0, tvpi: null, dpi: null, rvpi: null, irr: null });

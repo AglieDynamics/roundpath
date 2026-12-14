@@ -41,6 +41,25 @@ export function TextField({ label, name, error, hint, className, ...input }: Com
   );
 }
 
+/** A file input styled like the other controls: a "Choose file" button and the chosen file's name. */
+export function FileField({ label, name, error, hint, className, ...input }: Common & Omit<ComponentProps<"input">, "name" | "type">) {
+  return (
+    <label className={[s.field, className].filter(Boolean).join(" ")}>
+      {label}
+      <input
+        type="file"
+        name={name}
+        id={input.id ?? name}
+        className={`${s.control} ${s.file}`}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(name, error, hint)}
+        {...input}
+      />
+      <Messages name={name} error={error} hint={hint} />
+    </label>
+  );
+}
+
 export function SelectField({
   label,
   name,

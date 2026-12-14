@@ -31,12 +31,16 @@ export function grantHref(slug: string, grantId: string): string {
   return `/w/${slug}/raise/data-room/access/${grantId}`;
 }
 
-export function LastAccess({ at, now }: { at: Date | null; now: Date }) {
+/** When the room was last opened; `label` (e.g. "Last access") prefixes the date, never "Not opened yet". */
+export function LastAccess({ at, now, label }: { at: Date | null; now: Date; label?: string }) {
   if (!at) return <span className={s.muted}>Not opened yet</span>;
   return (
-    <time dateTime={at.toISOString()} title={dateTime(at)}>
-      {relativeDays(at, now)}
-    </time>
+    <>
+      {label ? `${label} ` : null}
+      <time dateTime={at.toISOString()} title={dateTime(at)}>
+        {relativeDays(at, now)}
+      </time>
+    </>
   );
 }
 

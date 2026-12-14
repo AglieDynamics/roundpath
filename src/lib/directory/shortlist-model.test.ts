@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { csvField, shortlistCsv, toShortlistStatus, type ShortlistExportRow } from "./shortlist-model";
-import { displayHost, initials, stageLabels, typeAndLocation } from "./types";
+import { displayHost, stageLabels, typeAndLocation } from "./types";
 
 const row: ShortlistExportRow = {
   id: "ORG-00008",
@@ -65,12 +65,6 @@ describe("display helpers", () => {
   it("joins type and location", () => {
     expect(typeAndLocation({ type: "VC Fund", location: null })).toBe("VC Fund");
     expect(typeAndLocation({ type: "VC Fund", location: "Paris, France" })).toBe("VC Fund · Paris, France");
-  });
-
-  it("makes initials", () => {
-    expect(initials("Point Nine Capital")).toBe("PN");
-    expect(initials(".406 Ventures")).toBe("4V");
-    expect(initials("!!!")).toBe("?");
   });
 
   it("shows a bare host name", () => {

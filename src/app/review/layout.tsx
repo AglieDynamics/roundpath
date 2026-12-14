@@ -16,9 +16,14 @@ export default function ReviewLayout({ children }: LayoutProps<"/review">) {
       <header className={app.topbar}>
         <Suspense
           fallback={
-            <div className={`wrap ${app.topRow}`}>
-              <Skeleton height={28} width={260} />
-            </div>
+            <>
+              <div className={`wrap ${app.topRow}`}>
+                <Skeleton height={28} width={260} />
+              </div>
+              <div className={`wrap ${app.navRow}`}>
+                <Skeleton height={40} width={280} />
+              </div>
+            </>
           }
         >
           <ReviewTopbar />

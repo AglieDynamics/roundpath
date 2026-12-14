@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { FileField } from "@/components/ui/Field";
 import { countPdfPages } from "@/components/viewer/pdfjs";
 import { fileSize, integer, percent } from "@/lib/format";
 import { looksLikePdf } from "@/lib/raise/decks-rules";
@@ -139,21 +140,14 @@ export function DeckPicker({ slug, error, onChange }: { slug: string; error: str
 
   return (
     <div className={s.deck} data-invalid={message ? "true" : undefined}>
-      <label className={s.group} htmlFor="deck">
-        <span className={s.groupLegend}>Pitch deck</span>
-        <input
-          id="deck"
-          name="deck"
-          type="file"
-          accept="application/pdf,.pdf"
-          aria-invalid={message ? true : undefined}
-          aria-describedby={["deck-hint", message ? "deck-error" : ""].filter(Boolean).join(" ")}
-          onChange={(e) => void choose(e.currentTarget.files?.[0])}
-        />
-      </label>
-      <span id="deck-hint" className={s.groupHint}>
-        {RULE.label}. It uploads while you fill in the rest.
-      </span>
+      <FileField
+        label="Pitch deck"
+        name="deck"
+        accept="application/pdf,.pdf"
+        hint={`${RULE.label}. It uploads while you fill in the rest.`}
+        error={message}
+        onChange={(e) => void choose(e.currentTarget.files?.[0])}
+      />
       {view.step === "reading" ? (
         <p className={s.deckStatus} role="status">
           Checking {view.file.name}…
@@ -178,15 +172,12 @@ export function DeckPicker({ slug, error, onChange }: { slug: string; error: str
         </div>
       ) : null}
       {view.step === "ready" ? (
-        <p className={`${s.deckStatus} num`} role="status">
-          <span className={s.deckReady}>Uploaded.</span> {view.file.name} · {integer(view.pageCount)}{" "}
-          {view.pageCount === 1 ? "page" : "pages"} · {fileSize(view.file.size)}
+        <p className={s.deckStatus} role="status">
+          <span className={s.deckReady}>Uploaded.</span> {view.file.name} ·{" "}
+          <span className="num">
+            {integer(view.pageCount)} {view.pageCount === 1 ? "page" : "pages"} · {fileSize(view.file.size)}
+          </span>
         </p>
-      ) : null}
-      {message ? (
-        <span id="deck-error" className={s.groupError}>
-          {message}
-        </span>
       ) : null}
     </div>
   );

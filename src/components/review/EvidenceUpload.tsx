@@ -61,7 +61,7 @@ export function EvidenceUpload({ orderId, gate, customer }: { orderId: string; g
         <input
           ref={input}
           type="file"
-          className={ui.control}
+          className={`${ui.control} ${ui.file}`}
           accept={acceptFor("order_input")}
           disabled={busy}
           aria-describedby={`evidence-${gate}-hint`}

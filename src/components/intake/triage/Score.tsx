@@ -4,12 +4,15 @@ import s from "./triage.module.css";
 
 type ScoringStatus = keyof typeof SCORING_STATUS_LABEL;
 
-/** Fit score out of 100 with a meter; while there is none, the scoring status instead. */
-export function Score({ score, status }: { score: number | null; status: ScoringStatus }) {
-  if (score === null) {
+/**
+ * Fit score out of 100 with a meter; while there is none, the scoring status instead. A score
+ * computed without a thesis ranks nothing, so it reads "No thesis set" rather than a number.
+ */
+export function Score({ score, status, thesisSet }: { score: number | null; status: ScoringStatus; thesisSet: boolean | null }) {
+  if (score === null || thesisSet === false) {
     return (
       <div className={s.score}>
-        <span className={s.scoreNone}>{status === "failed" ? "No score" : "Scoring…"}</span>
+        <span className={s.scoreNone}>{score !== null ? "No thesis set" : status === "failed" ? "No score" : "Scoring…"}</span>
       </div>
     );
   }

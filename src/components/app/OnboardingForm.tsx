@@ -63,7 +63,7 @@ export function OnboardingForm() {
             inputMode="url"
             autoComplete="url"
             placeholder="acme.com"
-            hint="Optional. Used to check that investor applications come from your domain."
+            hint="Optional. It fills in your listing for investors; you can change it later."
             error={errors.website}
           />
           <SelectField

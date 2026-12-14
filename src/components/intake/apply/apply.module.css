@@ -162,11 +162,6 @@
 .choices label:has(input:disabled) {
   color: var(--mute);
 }
-.groupLegend {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink);
-}
 .groupHint {
   font-size: 13px;
   color: var(--mute);
@@ -192,6 +187,7 @@
 .deckStatus {
   font-size: 14px;
   color: var(--mute);
+  overflow-wrap: anywhere;
 }
 .deckReady {
   color: var(--ok);

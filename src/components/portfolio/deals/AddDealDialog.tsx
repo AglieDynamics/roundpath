@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { addDealAction } from "@/app/(app)/w/[slug]/portfolio/deals/actions";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { SelectField, TextField } from "@/components/ui/Field";
+import { FileField, SelectField } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/States";
 import type { FieldErrors } from "@/lib/action-result";
 import { fileSize, percent } from "@/lib/format";
@@ -158,11 +158,10 @@ function AddDealForm({
           errors={fieldErrors}
         />
         <SelectField id="add-deal-source" label="Where it came from" name="source" options={SOURCE_OPTIONS} defaultValue="manual" error={fieldErrors.source} />
-        <TextField
+        <FileField
           id="add-deal-deck"
           label="Deck (optional)"
           name="deck"
-          type="file"
           accept="application/pdf,.pdf"
           hint="A PDF. Add other documents on the deal page."
           error={fileError}

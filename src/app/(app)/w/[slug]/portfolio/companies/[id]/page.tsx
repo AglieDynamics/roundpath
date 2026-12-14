@@ -13,6 +13,7 @@ import { PositionsTable } from "@/components/portfolio/positions/PositionsTable"
 import hs from "@/components/portfolio/positions/holdings.module.css";
 import { Kpis, PageHeader, Pill, Stack } from "@/components/ui/Layout";
 import { ReadOnlyBanner, SoftWall } from "@/components/ui/SoftWall";
+import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState, PageSkeleton } from "@/components/ui/States";
 import { canView } from "@/lib/entitlements";
 import { integer, isoDate, money } from "@/lib/format";
@@ -152,8 +153,15 @@ async function CompanyPage({ params }: { params: Promise<{ slug: string; id: str
             <h2 id="positions-title">Positions</h2>
           </div>
           {positions.length === 0 ? (
-            <EmptyState title="No positions in this company">
-              {vehicles.length === 0 ? "Add a vehicle on the Positions page first, then record what you hold." : "Add a position to record what you hold."}
+            <EmptyState
+              title="No positions in this company"
+              actions={
+                <ButtonLink href={`/w/${slug}/portfolio/positions${vehicles.length === 0 ? "#vehicles" : ""}`} variant="secondary">
+                  Open Positions
+                </ButtonLink>
+              }
+            >
+              {vehicles.length === 0 ? "Add a vehicle on the Positions page first, then record what you hold." : "Add a position on the Positions page to record what you hold."}
             </EmptyState>
           ) : (
             <PositionsTable

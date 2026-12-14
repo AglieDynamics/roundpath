@@ -234,6 +234,13 @@ fieldset.formGrid {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* One column: the cards join a single list so Stage can lead it, right under the header. */
+  .layout > .column {
+    display: contents;
+  }
+  .stageCard {
+    order: -1;
+  }
 }
 @media (max-width: 640px) {
   .outreachForm {

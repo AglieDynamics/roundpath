@@ -8,6 +8,7 @@ import r from "./review.module.css";
 
 /** The named reviewer roster. Leads can deactivate and reactivate; nobody is deleted. */
 export function RosterTable({ members, canManage, viewerId }: { members: readonly RosterMember[]; canManage: boolean; viewerId: string }) {
+  const activeLeads = members.filter((m) => m.active && m.isLead).length;
   return (
     <div className={ui.tableWrap}>
       <table className={ui.table}>
@@ -50,7 +51,13 @@ export function RosterTable({ members, canManage, viewerId }: { members: readonl
               <td className="num">{date(m.createdAt)}</td>
               {canManage ? (
                 <td>
-                  <ReviewerActiveButton userId={m.userId} name={m.name} active={m.active} openGates={m.openGates} />
+                  <ReviewerActiveButton
+                    userId={m.userId}
+                    name={m.name}
+                    active={m.active}
+                    openGates={m.openGates}
+                    lastLead={m.active && m.isLead && activeLeads <= 1}
+                  />
                 </td>
               ) : null}
             </tr>

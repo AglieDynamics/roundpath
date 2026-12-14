@@ -74,15 +74,16 @@ export default function EvaluatePage() {
             </article>
             <article className={s.tierCard} aria-labelledby="tier-pro">
               <h3 id="tier-pro">{TIER_LABEL.pro}</h3>
-              <span className={`${s.tierPrice} num`}>
-                One a month with {PLANS.founder_pro.name}, {money(PLANS.founder_pro.monthly)} a month
+              <span className={s.tierPrice}>
+                One a month with {PLANS.founder_pro.name}, <span className="num">{money(PLANS.founder_pro.monthly)}</span> a month
               </span>
               <p>{TIER_SUMMARY.pro}</p>
             </article>
             <article className={s.tierCard} aria-labelledby="tier-premium">
               <h3 id="tier-premium">{TIER_LABEL.premium}</h3>
-              <span className={`${s.tierPrice} num`}>
-                {money(premiumLow)} to {money(premiumHigh)} per order, by stage
+              <span className={s.tierPrice}>
+                <span className="num">{money(premiumLow)}</span> to <span className="num">{money(premiumHigh)}</span> per order, by
+                stage
               </span>
               <p>{TIER_SUMMARY.premium}</p>
               <ul className={s.features}>

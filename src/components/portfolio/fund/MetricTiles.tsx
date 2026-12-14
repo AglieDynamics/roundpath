@@ -6,7 +6,8 @@ import s from "./fund.module.css";
 
 const irr = (value: number | null) => percent(value, { ratio: true, digits: 1 });
 
-const IRR_UNDEFINED = "Not defined yet: an IRR needs money paid out and money or value coming back on a later date.";
+const IRR_UNDEFINED =
+  "Not defined yet: an IRR needs money paid out and, on a later date, proceeds coming back or a mark on a holding. Holdings at cost don’t count.";
 
 type Tile = { key: MetricKey; label: string; value: string; sub: string; formula: string[] };
 

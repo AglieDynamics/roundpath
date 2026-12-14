@@ -29,6 +29,8 @@ type Props = {
   isOwner: boolean;
   /** The workspace's live Stripe subscription; plan cards then switch it instead of checking out. */
   subscription: { plan: PaidPlanId; interval: BillingInterval; extraSeats: number } | null;
+  /** The paid plan the workspace is on, with or without a Stripe subscription. */
+  currentPlan: PaidPlanId | null;
   trialPlan: PlanId | null;
   /** People who are members or invited, for Investor Fund seat counts. */
   seatsInUse: number;
@@ -88,7 +90,7 @@ function CheckoutForm({
   );
 }
 
-export function PlanPicker({ slug, plans, isOwner, subscription, trialPlan, seatsInUse, demoPrefill }: Props) {
+export function PlanPicker({ slug, plans, isOwner, subscription, currentPlan, trialPlan, seatsInUse, demoPrefill }: Props) {
   const [period, setPeriod] = useState<BillingInterval>(subscription?.interval ?? "month");
 
   return (
@@ -111,8 +113,9 @@ export function PlanPicker({ slug, plans, isOwner, subscription, trialPlan, seat
       <div className={s.planGrid}>
         {plans.map((option) => {
           const plan = PLANS[option.id];
-          const isCurrent = subscription?.plan === option.id;
-          const isCurrentPrice = isCurrent && subscription?.interval === period;
+          const isCurrent = currentPlan === option.id;
+          // Without a Stripe subscription there is no billing period to switch, so either toggle is the current plan.
+          const isCurrentPrice = isCurrent && (subscription === null || subscription.interval === period);
           return (
             <article key={option.id} className={isCurrent ? s.planCurrent : s.plan} aria-labelledby={`plan-${option.id}`}>
               <div className={s.planTop}>
@@ -136,9 +139,7 @@ export function PlanPicker({ slug, plans, isOwner, subscription, trialPlan, seat
                 ))}
               </ul>
               <div className={s.planFoot}>
-                {isOwner && subscription && isCurrentPrice ? (
-                  <Button disabled>Your current plan</Button>
-                ) : null}
+                {isOwner && isCurrentPrice ? <Button disabled>Your current plan</Button> : null}
                 {isOwner && subscription && !isCurrentPrice ? (
                   <SwitchPlanDialog
                     slug={slug}
@@ -152,7 +153,7 @@ export function PlanPicker({ slug, plans, isOwner, subscription, trialPlan, seat
                     )}
                   />
                 ) : null}
-                {isOwner && !subscription ? (
+                {isOwner && !subscription && !isCurrent ? (
                   <CheckoutForm
                     slug={slug}
                     plan={option.id}

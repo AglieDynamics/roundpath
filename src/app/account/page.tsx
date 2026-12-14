@@ -42,10 +42,19 @@ function WorkspaceGroup({ title, workspaces, empty }: { title: string; workspace
   );
 }
 
+/** The blocker in words, with the privacy address (when it names it) as a mail link. */
 function BlockerItem({ blocker }: { blocker: AccountBlocker }) {
+  const email = LEGAL_ENTITY.privacyEmail;
+  const [before, ...rest] = accountBlockerMessage(blocker, email).split(email);
   return (
     <li>
-      {accountBlockerMessage(blocker, LEGAL_ENTITY.privacyEmail)}{" "}
+      {before}
+      {rest.length > 0 ? (
+        <>
+          <a href={`mailto:${email}`}>{email}</a>
+          {rest.join(email)}
+        </>
+      ) : null}{" "}
       {blocker.reason === "only_owner" ? <Link href={`/w/${blocker.workspace.slug}/settings/members`}>Open members</Link> : null}
     </li>
   );

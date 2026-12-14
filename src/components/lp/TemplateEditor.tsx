@@ -28,12 +28,15 @@ export function TemplateEditor({
   slug,
   kind,
   initialBody,
+  saved,
   preview,
   disabled,
 }: {
   slug: string;
   kind: ReportKind;
   initialBody: string;
+  /** Whether the workspace has saved its own text; until then saving the default makes it theirs. */
+  saved: boolean;
   /** Real figures to preview with, and what they are; null when the workspace has nothing to fill them from yet. */
   preview: { figures: ReportFigures; label: string } | null;
   disabled: boolean;
@@ -41,9 +44,11 @@ export function TemplateEditor({
   const { pending, failure, errors, run } = useActionForm();
   const [body, setBody] = useState(initialBody);
   const [savedBody, setSavedBody] = useState(initialBody);
+  const [hasSaved, setHasSaved] = useState(saved);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const unknown = unknownPlaceholders(kind, body);
   const dirty = body !== savedBody;
+  const canSave = dirty || !hasSaved;
   const rendered = preview ? renderTemplate(kind, body, preview.figures) : null;
 
   const insert = (name: string) => {
@@ -68,7 +73,13 @@ export function TemplateEditor({
       className={hs.form}
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => saveTemplateAction(slug, { kind, body }), () => setSavedBody(body));
+        run(
+          () => saveTemplateAction(slug, { kind, body }),
+          () => {
+            setSavedBody(body);
+            setHasSaved(true);
+          },
+        );
       }}
     >
       {failure ? <Alert tone="error">{failure.error}</Alert> : null}
@@ -96,8 +107,8 @@ export function TemplateEditor({
             <Button variant="ghost" disabled={disabled || body === DEFAULT_TEMPLATES[kind]} onClick={() => setBody(DEFAULT_TEMPLATES[kind])}>
               Restore default text
             </Button>
-            <Button type="submit" disabled={disabled || pending || unknown.length > 0 || !dirty} aria-busy={pending}>
-              {pending ? "Saving…" : dirty ? "Save template" : "Saved"}
+            <Button type="submit" disabled={disabled || pending || unknown.length > 0 || !canSave} aria-busy={pending}>
+              {pending ? "Saving…" : canSave ? "Save template" : "Saved"}
             </Button>
           </div>
           <h3 className={s.subhead} id={`placeholders-${kind}`}>

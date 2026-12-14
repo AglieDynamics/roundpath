@@ -222,7 +222,11 @@ function irrFlow(flow: MetricFlow, sign: 1 | -1): IrrFlow {
   return { date: flow.flowDate, amount: sign * flow.amount, label: CASH_FLOW_KIND_LABEL[flow.kind], flowId: flow.id };
 }
 
-function metricSet(paidIn: number, distributed: number, nav: number, irrFlows: IrrFlow[]): MetricSet {
+/**
+ * `valued` is false while nothing has come back and every holding sits at cost: the only
+ * "return" would be cost handed back as NAV, so the IRR stays blank instead of reading 0%.
+ */
+function metricSet(paidIn: number, distributed: number, nav: number, irrFlows: IrrFlow[], valued: boolean): MetricSet {
   return {
     paidIn,
     distributed,
@@ -230,7 +234,7 @@ function metricSet(paidIn: number, distributed: number, nav: number, irrFlows: I
     tvpi: ratio(distributed + nav, paidIn),
     dpi: ratio(distributed, paidIn),
     rvpi: ratio(nav, paidIn),
-    irr: xirr(irrFlows),
+    irr: valued ? xirr(irrFlows) : null,
     irrFlows,
   };
 }
@@ -259,6 +263,7 @@ export function computeVehicleMetrics(input: VehicleMetricsInput): VehicleMetric
   const distributed = sum(flows.proceeds.map((f) => f.amount));
   const costs = sum([...flows.fees, ...flows.expenses].map((f) => f.amount));
   const navFlow: IrrFlow[] = nav > 0 ? [{ date: asOf, amount: nav, label: NAV_LABEL, flowId: null }] : [];
+  const valued = distributed > 0 || navLines.some((l) => l.basis === "mark");
 
   const grossFlows = [...flows.investments.map((f) => irrFlow(f, -1)), ...flows.proceeds.map((f) => irrFlow(f, 1))];
   const netFlows = [...grossFlows, ...flows.fees.map((f) => irrFlow(f, -1)), ...flows.expenses.map((f) => irrFlow(f, -1))];
@@ -274,8 +279,8 @@ export function computeVehicleMetrics(input: VehicleMetricsInput): VehicleMetric
     navLines,
     flows,
     excluded,
-    gross: metricSet(invested, distributed, nav, [...grossFlows.sort(byDate), ...navFlow]),
-    net: metricSet(roundAmount(invested + costs), distributed, nav, [...netFlows.sort(byDate), ...navFlow]),
+    gross: metricSet(invested, distributed, nav, [...grossFlows.sort(byDate), ...navFlow], valued),
+    net: metricSet(roundAmount(invested + costs), distributed, nav, [...netFlows.sort(byDate), ...navFlow], valued),
     shortHistory: span != null && span < DAYS_PER_YEAR,
   };
 }

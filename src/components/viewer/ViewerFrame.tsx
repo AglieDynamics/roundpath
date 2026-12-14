@@ -3,8 +3,11 @@ import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/States";
 import s from "./viewer.module.css";
 
-/** "Shared by {company} via RoundPath": the viewer's only branding. */
-export function ViewerBrand({ company }: { company: string | null }) {
+/**
+ * "Shared by {company} via RoundPath": the viewer's only branding. Without a company it says
+ * `tagline`, which defaults to "Shared via RoundPath".
+ */
+export function ViewerBrand({ company, tagline = "Shared via RoundPath" }: { company: string | null; tagline?: string }) {
   return (
     <div className={s.brand}>
       <Image src="/brand/mark.png" alt="" width={24} height={24} />
@@ -14,7 +17,7 @@ export function ViewerBrand({ company }: { company: string | null }) {
             Shared by <b>{company}</b> via RoundPath
           </>
         ) : (
-          "Shared via RoundPath"
+          tagline
         )}
       </p>
     </div>
@@ -22,11 +25,11 @@ export function ViewerBrand({ company }: { company: string | null }) {
 }
 
 /** Page frame for the gates and notices: brand bar on top, one panel in the middle. */
-export function ViewerFrame({ company, children }: { company: string | null; children: ReactNode }) {
+export function ViewerFrame({ company, tagline, children }: { company: string | null; tagline?: string; children: ReactNode }) {
   return (
     <div className={s.frame}>
       <header className={s.bar}>
-        <ViewerBrand company={company} />
+        <ViewerBrand company={company} tagline={tagline} />
       </header>
       <main className={s.center}>
         <section className={s.panel}>{children}</section>

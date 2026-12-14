@@ -419,7 +419,7 @@ export function NewEvaluationForm({
       </fieldset>
 
       <div className={s.submitRow}>
-        <p className={`${s.small} num`}>{submitCopy.note}</p>
+        <p className={s.small}>{submitCopy.note}</p>
         <Button type="submit" disabled={busy || uploading} aria-busy={pending || redirecting}>
           {redirecting ? "Opening payment…" : pending ? "Ordering…" : submitCopy.button}
         </Button>

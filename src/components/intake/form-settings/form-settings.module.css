@@ -50,6 +50,13 @@
 .hex {
   width: 160px;
 }
+.accentNote {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--mute);
+}
 .preview {
   display: flex;
   flex-wrap: wrap;

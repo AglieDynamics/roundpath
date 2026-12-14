@@ -61,8 +61,8 @@ export function AwaitingAction({ slug, deals, today }: { slug: string; deals: De
   );
 }
 
-/** Portfolio companies whose monthly update is late. */
-export function LateUpdates({ slug, companies }: { slug: string; companies: LateCompany[] }) {
+/** Portfolio companies whose monthly update is late; `withUpdates` counts the companies sending them. */
+export function LateUpdates({ slug, companies, withUpdates }: { slug: string; companies: LateCompany[]; withUpdates: number }) {
   return (
     <Card>
       <div className={s.cardHead}>
@@ -70,7 +70,13 @@ export function LateUpdates({ slug, companies }: { slug: string; companies: Late
         <Link href={`/w/${slug}/portfolio/companies`}>Companies</Link>
       </div>
       {companies.length === 0 ? (
-        <p className={s.muted}>Every company with updates on has sent its latest monthly update.</p>
+        <p className={s.muted}>
+          {withUpdates === 0
+            ? "No company sends you monthly updates yet. Add your portfolio companies in Companies and each gets an update link."
+            : withUpdates === 1
+              ? "The company sending you monthly updates is up to date."
+              : `All ${integer(withUpdates)} companies sending you monthly updates are up to date.`}
+        </p>
       ) : (
         <ul className={s.rows}>
           {companies.map((company) => (

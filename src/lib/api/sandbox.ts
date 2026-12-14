@@ -18,7 +18,7 @@ import {
 import { randomToken } from "@/lib/crypto";
 import { clientIp } from "@/lib/http";
 import { enqueueScoring } from "@/lib/intake/scoring";
-import { thesisMisses } from "@/lib/intake/validation";
+import { thesisCheck, thesisMisses } from "@/lib/intake/validation";
 import { AuthorizationError, authorizeWorkspace, type WorkspaceContext } from "@/lib/session";
 import { slugify } from "@/lib/slug";
 import { auditAs, type Actor } from "./actor";
@@ -114,9 +114,7 @@ async function seedSamples(tx: Tx, sandboxId: string, now: Date): Promise<string
           { check: "domain_resolves", ok: false, message: `${SAMPLE_LABEL}: .example domains never resolve` },
           { check: "email_domain", ok: true, message: `Email is on ${sample.domain}` },
           { check: "duplicate", ok: true, message: "First application from this domain" },
-          misses.length === 0
-            ? { check: "thesis", ok: true, message: "Fits the thesis" }
-            : { check: "thesis", ok: false, message: misses.join("; ") },
+          thesisCheck(SAMPLE_THESIS, misses),
         ],
         outOfThesis: misses.length > 0,
         passReason: sample.passReason,

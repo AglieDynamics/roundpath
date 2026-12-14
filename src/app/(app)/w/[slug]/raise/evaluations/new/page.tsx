@@ -81,7 +81,7 @@ async function NewEvaluation({
   } else if (tier === "premium" && !paymentsReady()) {
     step = (
       <>
-        <EmptyState title="Card payments aren’t set up yet">{PAYMENTS_NOT_READY}</EmptyState>
+        <EmptyState title="Premium isn’t available yet">{PAYMENTS_NOT_READY}</EmptyState>
         <PremiumTerms />
       </>
     );

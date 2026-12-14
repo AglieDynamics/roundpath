@@ -80,7 +80,7 @@ function ExportCard({ ctx }: { ctx: WorkspaceContext }) {
 async function DeleteCard({ ctx, members }: { ctx: WorkspaceContext; members: number }) {
   const facts = await workspaceDeletionFacts(ctx.user.id, ctx.workspace.id);
   const blocker = facts ? workspaceDeletionBlocker(facts) : "not_owner";
-  const everyone = members === 1 ? "you" : `all ${plural(members, "member")}`;
+  const everyone = members === 1 ? "everyone (you’re its only member)" : `all ${plural(members, "member")}`;
   return (
     <Card title="Delete this workspace" className={s.danger}>
       <Stack tight>

@@ -63,7 +63,15 @@ async function Templates({ params, searchParams }: { params: Promise<{ slug: str
             ? `Last saved ${dateTime(template.updatedAt)}${template.updatedByName ? ` by ${template.updatedByName}` : ""}.`
             : "Using the default text. Save to make it yours."}
         </p>
-        <TemplateEditor key={kind} slug={slug} kind={kind} initialBody={template.body} preview={preview} disabled={!canEditLps(ctx)} />
+        <TemplateEditor
+          key={kind}
+          slug={slug}
+          kind={kind}
+          initialBody={template.body}
+          saved={template.saved}
+          preview={preview}
+          disabled={!canEditLps(ctx)}
+        />
       </Stack>
     </>
   );

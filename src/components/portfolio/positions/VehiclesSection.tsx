@@ -33,7 +33,7 @@ export function VehiclesSection({
     );
 
   return (
-    <section className={s.section} aria-labelledby="vehicles-title">
+    <section id="vehicles" className={s.section} aria-labelledby="vehicles-title">
       <div className={s.sectionHead}>
         <div>
           <h2 id="vehicles-title">Vehicles</h2>

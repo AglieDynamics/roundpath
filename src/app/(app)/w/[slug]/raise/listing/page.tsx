@@ -16,7 +16,7 @@ async function ListingContent({ params }: { params: Promise<{ slug: string }> })
   return (
     <>
       <PageHeader
-        title="Sourcing listing"
+        title="Listing"
         description="List your company for investors on RoundPath. Signed-in investors see it ranked against their thesis while it’s published; edit or take it down any time."
       />
       <ListingEditor

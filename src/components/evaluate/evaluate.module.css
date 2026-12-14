@@ -634,6 +634,42 @@ a.tierCard:hover {
 }
 .tierPrice {
   font: 700 15px var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+/* A tier card that is a choice: it reads as clickable and says what clicking does. */
+.tierLink {
+  grid-template-rows: auto auto 1fr auto;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+a.tierLink:hover {
+  box-shadow: var(--shadow);
+}
+.tierHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.tierAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--acc);
+  font-size: 14px;
+  font-weight: 600;
+}
+.tierLink[aria-current="true"] .tierAction {
+  color: var(--ok);
+}
+.tierLink[data-unavailable="true"] {
+  background: var(--zone);
+  border-style: dashed;
+}
+.tierLink[data-unavailable="true"] h2,
+.tierLink[data-unavailable="true"] .tierPrice {
+  color: var(--mute);
 }
 
 /* ---------- new evaluation form ---------- */

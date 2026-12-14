@@ -115,8 +115,12 @@
   gap: 10px;
   align-items: end;
 }
+/* On an investor's page the form sits in a card: the task takes its own row so the date and assignee have room. */
 .formCompact {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+.formCompact > :first-child {
+  grid-column: 1 / -1;
 }
 .formError {
   grid-column: 1 / -1;

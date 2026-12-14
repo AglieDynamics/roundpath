@@ -70,8 +70,20 @@ export function AddReviewerForm() {
   );
 }
 
-/** Deactivate (with a confirmation) or reactivate a reviewer. */
-export function ReviewerActiveButton({ userId, name, active, openGates }: { userId: string; name: string; active: boolean; openGates: number }) {
+/** Deactivate (with a confirmation) or reactivate a reviewer. The last active lead stays: someone has to run the roster. */
+export function ReviewerActiveButton({
+  userId,
+  name,
+  active,
+  openGates,
+  lastLead,
+}: {
+  userId: string;
+  name: string;
+  active: boolean;
+  openGates: number;
+  lastLead: boolean;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -99,6 +111,7 @@ export function ReviewerActiveButton({ userId, name, active, openGates }: { user
       </span>
     );
   }
+  if (lastLead) return <span className={r.sub}>The only active lead. Add another lead before deactivating.</span>;
   return (
     <>
       <Button variant="danger" size="small" onClick={() => setConfirming(true)}>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { removeDealDocumentAction } from "@/app/(app)/w/[slug]/portfolio/deals/[id]/actions";
 import { Button } from "@/components/ui/Button";
-import { TextField } from "@/components/ui/Field";
+import { FileField, TextField } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/States";
 import { date, fileSize, percent } from "@/lib/format";
 import type { DealDocument } from "@/lib/portfolio/deals";
@@ -32,7 +32,7 @@ export function DealDocuments({
     <div className={s.stack}>
       {error ? <Alert tone="error">{error}</Alert> : null}
       {documents.length === 0 ? (
-        <p className={s.muted}>No documents yet. {canEdit ? "Add the deck or any other PDF below." : ""}</p>
+        <p className={s.muted}>No documents yet. {canEdit ? "Add the deck or any other document below." : ""}</p>
       ) : (
         <ul className={s.list} aria-label="Documents">
           {documents.map((doc) => (
@@ -133,14 +133,13 @@ function DocumentUpload({ slug, dealId, first }: { slug: string; dealId: string;
       }}
     >
       {error ? <Alert tone="error">{error}</Alert> : null}
-      <fieldset className={s.formGrid} disabled={busy}>
+      <fieldset className={s.uploadFields} disabled={busy}>
         <legend className="visually-hidden">Add a document</legend>
-        <TextField
+        <FileField
           ref={fileInput}
           id={`deal-doc-file-${dealId}`}
           label={first ? "Deck or other document" : "Another document"}
           name="file"
-          type="file"
           accept={DEAL_FILE_ACCEPT}
           hint={DEAL_FILE_RULE.label}
           error={fileError}
@@ -182,7 +181,7 @@ function DocumentUpload({ slug, dealId, first }: { slug: string; dealId: string;
       ) : null}
       <div className={s.formFoot}>
         <Button type="submit" variant="secondary" disabled={busy || !file || Boolean(fileError)}>
-          {busy ? "Uploading…" : "Upload PDF"}
+          {busy ? "Uploading…" : "Upload file"}
         </Button>
       </div>
     </form>

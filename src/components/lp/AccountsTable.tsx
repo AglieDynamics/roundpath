@@ -20,6 +20,10 @@ export function AccountsTable({
 }) {
   const { currency, name } = accounts.vehicle;
   const m = (value: number | null) => money(value, currency);
+  // The total is what the rows share between them: NAV is split by paid-in capital, so before
+  // anyone has paid in no LP has a share and the total is blank too (the vehicle NAV is above).
+  const shares = accounts.rows.flatMap((r) => (r.navShare == null ? [] : [r.navShare]));
+  const navShared = shares.length > 0 ? shares.reduce((sum, share) => sum + share, 0) : null;
   const row = (r: LpAccountRow) => {
     const state = portal.get(r.lpId) ?? "none";
     return (
@@ -88,7 +92,7 @@ export function AccountsTable({
             <td className={ui.num}>{m(accounts.totals.paidIn)}</td>
             <td className={ui.num}>{m(accounts.totals.distributed)}</td>
             <td className={ui.num}>{m(accounts.totals.unfunded)}</td>
-            <td className={ui.num}>{m(accounts.nav)}</td>
+            <td className={ui.num}>{navShared == null ? DASH : m(navShared)}</td>
           </tr>
         </tfoot>
       </table>

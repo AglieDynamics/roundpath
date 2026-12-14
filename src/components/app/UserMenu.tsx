@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { initials } from "@/lib/initials";
 import { LEGAL_PAGES } from "@/lib/legal";
 import s from "./app.module.css";
 
@@ -11,19 +12,12 @@ import s from "./app.module.css";
 export function UserMenu({ name, email, isStaff = false }: { name: string; email: string; isStaff?: boolean }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
-  const initials =
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0]?.toUpperCase())
-      .join("") || "?";
 
   return (
     <details className={s.menu}>
       <summary aria-label={`Account menu for ${name}`}>
         <span className={s.avatar} aria-hidden="true">
-          {initials}
+          {initials(name)}
         </span>
       </summary>
       <div className={s.panelRight}>

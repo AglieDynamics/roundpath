@@ -61,7 +61,10 @@ export type TriageRow = Pick<
   | "validation"
   | "channel"
   | "submittedAt"
->;
+> & {
+  /** Whether the fit score was computed against a thesis; null before the application is scored. */
+  thesisSet: boolean | null;
+};
 
 /** Applications in the given statuses for the triage list, ranked by fit score (most recent 500). */
 export async function listForTriage(workspaceId: string, statuses: readonly ApplicationStatus[]): Promise<TriageRow[]> {
@@ -85,6 +88,7 @@ export async function listForTriage(workspaceId: string, statuses: readonly Appl
       validation: applications.validation,
       channel: applications.channel,
       submittedAt: applications.submittedAt,
+      thesisSet: sql<boolean | null>`(${applications.fitBreakdown} ->> 'thesisSet')::boolean`,
     })
     .from(applications)
     .where(and(eq(applications.workspaceId, workspaceId), inArray(applications.status, [...statuses])))

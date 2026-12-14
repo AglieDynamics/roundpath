@@ -41,8 +41,8 @@ export function InvestorDataRoomAccess({ slug, grants, now }: { slug: string; gr
             {plural(grant.folderIds.length, "folder")} · {grantOptionsSummary(grant)} · shared {date(grant.createdAt)}
           </span>
           <span className={s.small}>
-            {plural(grant.views, "view")} · {plural(grant.downloads, "download")} · Last access{" "}
-            <LastAccess at={grant.lastAccessAt} now={now} />
+            {plural(grant.views, "view")} · {plural(grant.downloads, "download")} ·{" "}
+            <LastAccess at={grant.lastAccessAt} now={now} label="Last access" />
           </span>
         </li>
       ))}

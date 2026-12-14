@@ -54,19 +54,6 @@ export function typeAndLocation(investor: { type: string; location: string | nul
   return [investor.type, investor.location].filter(Boolean).join(" · ");
 }
 
-/** Up to two initials from a firm name, for avatars without a logo. */
-export function initials(name: string): string {
-  const letters = name
-    .replace(/[^\p{L}\p{N} ]/gu, "")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join("")
-    .toUpperCase();
-  return letters || "?";
-}
-
 /** Host name without "www." for link text, e.g. "point9.com". */
 export function displayHost(url: string): string {
   try {

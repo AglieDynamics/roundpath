@@ -128,7 +128,7 @@ async function InvestorPage({ params }: { params: Promise<{ slug: string; id: st
             </Card>
           </div>
           <div className={s.column}>
-            <Card title="Stage">
+            <Card title="Stage" className={s.stageCard}>
               {canEdit ? (
                 <StageControl
                   slug={slug}

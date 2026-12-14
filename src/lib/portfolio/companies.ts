@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { type Db, getDb } from "@/db";
 import { companyUpdates, deals, portfolioCompanies, positions, vehicles } from "@/db/schema";
 import { env } from "@/lib/env";
 import { absoluteUrl } from "@/lib/http";
@@ -38,7 +38,8 @@ export type UpdateRow = {
   submittedAt: Date;
 };
 
-const companyColumns = {
+/** `$count` qualifies the correlated columns; a raw `sql` subquery here compared each position with itself. */
+const companyColumns = (db: Db) => ({
   id: portfolioCompanies.id,
   name: portfolioCompanies.name,
   website: portfolioCompanies.website,
@@ -50,12 +51,13 @@ const companyColumns = {
   updatesEnabled: portfolioCompanies.updatesEnabled,
   lastReminderAt: portfolioCompanies.lastReminderAt,
   createdAt: portfolioCompanies.createdAt,
-  positions: sql<number>`(select count(*)::int from ${positions} where ${positions.companyId} = ${portfolioCompanies.id})`,
-};
+  positions: db.$count(positions, eq(positions.companyId, portfolioCompanies.id)),
+});
 
 export async function listCompanies(workspaceId: string): Promise<CompanyRow[]> {
-  return getDb()
-    .select(companyColumns)
+  const db = getDb();
+  return db
+    .select(companyColumns(db))
     .from(portfolioCompanies)
     .where(eq(portfolioCompanies.workspaceId, workspaceId))
     .orderBy(asc(portfolioCompanies.name));
@@ -63,8 +65,9 @@ export async function listCompanies(workspaceId: string): Promise<CompanyRow[]> 
 
 /** One of the workspace's companies, or null when the id isn't theirs. */
 export async function findCompany(workspaceId: string, companyId: string): Promise<CompanyRow | null> {
-  const [row] = await getDb()
-    .select(companyColumns)
+  const db = getDb();
+  const [row] = await db
+    .select(companyColumns(db))
     .from(portfolioCompanies)
     .where(and(eq(portfolioCompanies.id, companyId), eq(portfolioCompanies.workspaceId, workspaceId)))
     .limit(1);

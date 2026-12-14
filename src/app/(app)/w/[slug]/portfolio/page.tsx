@@ -76,7 +76,7 @@ async function PortfolioHome({ params }: { params: Promise<{ slug: string }> }) 
         </section>
         <div className={s.split}>
           <AwaitingAction slug={slug} deals={home.awaiting} today={today} />
-          <LateUpdates slug={slug} companies={home.lateUpdates} />
+          <LateUpdates slug={slug} companies={home.lateUpdates} withUpdates={home.companiesWithUpdates} />
         </div>
         <FundTiles slug={slug} books={books} />
       </Stack>

@@ -28,10 +28,10 @@ export function formatValue(value: number | null, format: ValueFormat): string {
   }
 }
 
-/** Axis tick text: like formatValue, but whole percentages and short multiples. */
+/** Axis tick text: like formatValue, but whole percentages and short multiples (0.25× stays 0.25×, never 0.3×). */
 export function formatTick(value: number, format: ValueFormat): string {
   if (format.kind === "ratio") return percent(value, { ratio: true, digits: 0 });
-  if (format.kind === "multiple") return `${trimTrailingZeros(value.toFixed(1))}×`;
+  if (format.kind === "multiple") return `${trimTrailingZeros(value.toFixed(2))}×`;
   if (format.kind === "months") return `${Math.round(value)}`;
   return formatValue(value, format);
 }

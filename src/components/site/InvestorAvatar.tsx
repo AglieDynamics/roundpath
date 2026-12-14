@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { initials } from "@/lib/directory/types";
+import { initials } from "@/lib/initials";
 import s from "./site.module.css";
 
 type Size = "small" | "default" | "large";

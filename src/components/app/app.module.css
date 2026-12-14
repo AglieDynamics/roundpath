@@ -10,8 +10,15 @@
 .topRow {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 60px;
+  gap: 10px;
+  min-height: 56px;
+}
+.navRow {
+  padding-bottom: 6px;
+}
+/* Tab text lines up with the page edge; the strip's fades and chevrons sit in the gutter. */
+.navStrip {
+  margin-inline: -12px;
 }
 .mark {
   flex: none;
@@ -38,7 +45,6 @@
   cursor: pointer;
   font-weight: 600;
   font-size: 15px;
-  max-width: 260px;
 }
 .menu > summary::-webkit-details-marker {
   display: none;
@@ -46,10 +52,25 @@
 .menu > summary:hover {
   background: var(--zone);
 }
-.menu > summary span {
+/* The switcher gives way to the plan and account only when the name is very long. */
+.switcher {
+  flex: 0 1 auto;
+}
+.workspaceName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 36ch;
+}
+.switcher .kind {
+  flex: none;
+}
+.caret {
+  flex: none;
+  color: var(--mute);
+}
+.menu[open] .caret {
+  rotate: 180deg;
 }
 .kind {
   font-size: 12px;
@@ -116,11 +137,10 @@
   background: var(--line);
   margin: 4px 0;
 }
+/* Section tabs get their own row, so every section stays in reach at any width. */
 .nav {
   display: flex;
   gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 .nav a {
   flex: none;
@@ -145,12 +165,14 @@
   font-weight: 600;
 }
 .right {
+  flex: none;
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .plan {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -164,7 +186,11 @@
   text-decoration: none;
   white-space: nowrap;
 }
+.plan:hover {
+  border-color: var(--acc);
+}
 .plan i {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -177,7 +203,11 @@
   border-color: color-mix(in srgb, var(--warn) 50%, transparent);
   color: var(--warn);
 }
+.planShort {
+  display: none;
+}
 .avatar {
+  flex: none;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -186,6 +216,10 @@
   background: var(--brand-gradient);
   color: #fff;
   font: 700 13px var(--font-display);
+}
+/* Sticky offsets and anchor jumps clear the two-row header (top row plus section tabs). */
+:global(html):has(.navRow) {
+  --header-h: 103px;
 }
 .main {
   padding-block: 28px 72px;
@@ -247,18 +281,24 @@
   gap: 16px;
 }
 @media (max-width: 760px) {
-  .topRow {
-    flex-wrap: wrap;
-    padding-top: 8px;
-    gap: 6px 10px;
-  }
-  .nav {
-    order: 3;
-    flex: 1 0 100%;
-    margin: 0 calc(var(--gutter) * -1);
-    padding: 0 calc(var(--gutter) - 12px) 6px;
-  }
   .planLabel {
+    display: none;
+  }
+  .planShort {
+    display: inline;
+  }
+  .planWide {
+    display: none;
+  }
+  .plan {
+    padding: 0 10px;
+  }
+  .plan i {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .switcher .kind {
     display: none;
   }
 }
@@ -271,4 +311,36 @@
 .lead {
   margin-top: 8px;
   color: var(--mute);
+}
+.workspaceList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.workspaceList a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.workspaceList a:hover {
+  border-color: var(--acc);
+}
+.workspaceList svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--mute);
+}
+.workspaceListName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

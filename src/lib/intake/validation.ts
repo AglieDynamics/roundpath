@@ -103,6 +103,14 @@ export function thesisMisses(thesis: ThesisCriteria | null, app: CheckedApplicat
   return misses;
 }
 
+/** The thesis check: fits, the ways it misses, or that there was no thesis to compare with. */
+export function thesisCheck(thesis: ThesisCriteria | null, misses: readonly string[]): ValidationCheck {
+  if (!thesis) return { check: "thesis", ok: true, message: "No thesis set, so nothing to compare" };
+  return misses.length === 0
+    ? { check: "thesis", ok: true, message: "Fits the thesis" }
+    : { check: "thesis", ok: false, message: misses.join("; ") };
+}
+
 /**
  * Every check for a submission whose fields already parsed and whose deck was verified as a
  * PDF. The investor sees `checks`; the founder sees `blockers` (fix and resend) or `notes`.
@@ -125,9 +133,7 @@ export function runSubmissionChecks(input: {
     domain.check,
     email.check,
     duplicateCheck(app.domain, input.earlier),
-    misses.length === 0
-      ? { check: "thesis", ok: true, message: "Fits the thesis" }
-      : { check: "thesis", ok: false, message: misses.join("; ") },
+    thesisCheck(input.thesis, misses),
   ];
   const blockers = [domain.blocker, email.blocker].filter((b): b is Blocker => b !== null);
 

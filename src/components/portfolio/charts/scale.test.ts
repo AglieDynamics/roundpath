@@ -44,5 +44,7 @@ describe("formats", () => {
     expect(formatTick(0.2, { kind: "ratio" })).toBe("20%");
     expect(formatTick(1.5, { kind: "multiple" })).toBe("1.5×");
     expect(formatTick(2, { kind: "multiple" })).toBe("2×");
+    expect(formatTick(0.25, { kind: "multiple" })).toBe("0.25×");
+    expect(formatTick(0.75, { kind: "multiple" })).toBe("0.75×");
   });
 });

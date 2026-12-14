@@ -15,7 +15,7 @@ export function ApplicationsList({ rows, base, now }: { rows: readonly TriageRow
         const tags = applicationTags(row);
         return (
           <li key={row.id} className={s.row}>
-            <Score score={row.fitScore} status={row.scoringStatus} />
+            <Score score={row.fitScore} status={row.scoringStatus} thesisSet={row.thesisSet} />
             <div className={s.company}>
               <Link href={`${base}/${row.id}`}>{row.companyName}</Link>
               <p className={s.oneLiner}>{row.oneLiner}</p>

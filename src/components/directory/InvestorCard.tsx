@@ -14,7 +14,7 @@ function keyFacts(investor: DirectoryInvestor): string {
   return [
     investor.chequeText ? `Cheque ${investor.chequeText}` : "",
     fund,
-    investor.investmentCount ? `${integer(investor.investmentCount)} investments` : "",
+    investor.investmentCount ? `${integer(investor.investmentCount)} ${investor.investmentCount === 1 ? "investment" : "investments"}` : "",
   ]
     .filter(Boolean)
     .join(" · ");

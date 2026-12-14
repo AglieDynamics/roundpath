@@ -246,7 +246,7 @@ export function DealBoard({
           </Button>
         ) : null}
         <p className={s.resultCount} aria-live="polite">
-          Showing <span className="num">{integer(visible.length)}</span> of <span className="num">{integer(board.length)}</span> deals
+          Showing <span className="num">{integer(visible.length)}</span> of <span className="num">{integer(board.length)}</span> {board.length === 1 ? "deal" : "deals"}
         </p>
       </div>
 

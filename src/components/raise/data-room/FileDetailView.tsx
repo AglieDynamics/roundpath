@@ -80,7 +80,7 @@ export function FileDetailView({
                       <LinkStatePill state="active" />
                     </span>
                     <span className={s.small}>
-                      {grantOptionsSummary(grant)} · Last access <LastAccess at={grant.lastAccessAt} now={now} />
+                      {grantOptionsSummary(grant)} · <LastAccess at={grant.lastAccessAt} now={now} label="Last access" />
                     </span>
                   </li>
                 ))}

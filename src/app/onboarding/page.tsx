@@ -15,10 +15,16 @@ async function ExistingWorkspaces() {
   if (list.length === 0) return null;
   return (
     <Card title="Your workspaces">
-      <ul>
+      <ul className={s.workspaceList}>
         {list.map((w) => (
           <li key={w.id}>
-            <Link href={`/w/${w.slug}`}>{w.name}</Link>
+            <Link href={`/w/${w.slug}`}>
+              <span className={s.workspaceListName}>{w.name}</span>
+              <span className={s.kind}>{w.kind === "founder" ? "Raise" : "Portfolio"}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </Link>
           </li>
         ))}
       </ul>

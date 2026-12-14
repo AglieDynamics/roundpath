@@ -39,6 +39,7 @@ const COPY: Record<LpFlowKind, { basis: string; settled: string; pendingDate: st
 /**
  * Records a capital call or distribution across LPs: enter a total and split it pro rata (or
  * type each LP's amount), then save one ledger row per LP. Only LPs with an amount are saved.
+ * With a single LP there is nothing to split, so its amount is the only one asked for.
  */
 export function FlowForm({
   slug,
@@ -73,10 +74,12 @@ export function FlowForm({
   const lps = onlyLpId ? vehicle.lps.filter((lp) => lp.lpId === onlyLpId) : vehicle.lps;
   const copy = COPY[kind];
   const amountOf = (lpId: string) => parseAmount(amounts[lpId] ?? "") ?? 0;
+  const splits = lps.length > 1;
   const entered = totalCents(lps.map((lp) => Math.max(0, amountOf(lp.lpId))));
-  const target = parseAmount(total);
+  const target = splits ? parseAmount(total) : null;
   const mismatch = target != null && target > 0 && Math.round(target * 100) !== Math.round(entered * 100);
   const usesPaidIn = kind === "distribution" && lps.some((lp) => lp.paidIn > 0);
+  const choosesVehicle = vehicles.length > 1 && !onlyLpId;
 
   const split = () => {
     setSplitError(null);
@@ -126,31 +129,36 @@ export function FlowForm({
       }}
     >
       {failure ? <Alert tone="error">{failure.error}</Alert> : null}
-      <div className={hs.grid2}>
-        {vehicles.length > 1 && !onlyLpId ? (
-          <SelectField
-            label="Vehicle"
-            name="vehicleId"
-            value={vehicle.id}
-            onChange={(e) => {
-              setVehicleId(e.currentTarget.value);
-              setAmounts({});
-            }}
-            options={vehicles.map((v) => ({ value: v.id, label: `${v.name} (${v.currency})` }))}
-            error={errors.vehicleId}
-          />
-        ) : null}
-        <TextField
-          label={`Total (${vehicle.currency})`}
-          name="total"
-          inputMode="decimal"
-          placeholder="250k"
-          value={total}
-          onChange={(e) => setTotal(e.currentTarget.value)}
-          hint={lps.length > 1 ? `${copy.basis}${kind === "distribution" && !usesPaidIn ? " (commitments until someone has paid in)" : ""}, or type each amount below.` : "Optional: type the amount below."}
-        />
-      </div>
-      {lps.length > 1 ? (
+      {choosesVehicle || splits ? (
+        <div className={hs.grid2}>
+          {choosesVehicle ? (
+            <SelectField
+              label="Vehicle"
+              name="vehicleId"
+              value={vehicle.id}
+              onChange={(e) => {
+                setVehicleId(e.currentTarget.value);
+                setAmounts({});
+                setTotal("");
+              }}
+              options={vehicles.map((v) => ({ value: v.id, label: `${v.name} (${v.currency})` }))}
+              error={errors.vehicleId}
+            />
+          ) : null}
+          {splits ? (
+            <TextField
+              label={`Total (${vehicle.currency})`}
+              name="total"
+              inputMode="decimal"
+              placeholder="250k"
+              value={total}
+              onChange={(e) => setTotal(e.currentTarget.value)}
+              hint={`${copy.basis}${kind === "distribution" && !usesPaidIn ? " (commitments until someone has paid in)" : ""}, or type each amount below.`}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {splits ? (
         <div className={hs.formActions}>
           <Button variant="secondary" onClick={split}>
             Split across {lps.length} LPs

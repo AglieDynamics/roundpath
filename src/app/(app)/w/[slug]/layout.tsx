@@ -14,9 +14,14 @@ export default function WorkspaceLayout({ children, params }: LayoutProps<"/w/[s
       <header className={s.topbar}>
         <Suspense
           fallback={
-            <div className={`wrap ${s.topRow}`}>
-              <Skeleton height={28} width={220} />
-            </div>
+            <>
+              <div className={`wrap ${s.topRow}`}>
+                <Skeleton height={28} width={220} />
+              </div>
+              <div className={`wrap ${s.navRow}`}>
+                <Skeleton height={40} width="min(640px, 100%)" />
+              </div>
+            </>
           }
         >
           <Topbar params={params} />

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashFlows, positions, vehicles } from "@/db/schema";
 import type { VehicleKind } from "./positions-rules";
@@ -21,7 +21,10 @@ export type VehicleRow = {
 
 /** The workspace's vehicles, oldest first, with how many positions and ledger entries each has. */
 export async function listVehicles(workspaceId: string): Promise<VehicleRow[]> {
-  return getDb()
+  const db = getDb();
+  // `$count` qualifies the correlated columns; a raw `sql` subquery in a single-table select
+  // renders them unqualified, so `vehicle_id = id` compared each row with itself.
+  return db
     .select({
       id: vehicles.id,
       name: vehicles.name,
@@ -32,8 +35,8 @@ export async function listVehicles(workspaceId: string): Promise<VehicleRow[]> {
       managementFeePct: vehicles.managementFeePct,
       carryPct: vehicles.carryPct,
       hurdlePct: vehicles.hurdlePct,
-      positions: sql<number>`(select count(*)::int from ${positions} where ${positions.vehicleId} = ${vehicles.id})`,
-      ledgerEntries: sql<number>`(select count(*)::int from ${cashFlows} where ${cashFlows.vehicleId} = ${vehicles.id})`,
+      positions: db.$count(positions, eq(positions.vehicleId, vehicles.id)),
+      ledgerEntries: db.$count(cashFlows, eq(cashFlows.vehicleId, vehicles.id)),
     })
     .from(vehicles)
     .where(eq(vehicles.workspaceId, workspaceId))

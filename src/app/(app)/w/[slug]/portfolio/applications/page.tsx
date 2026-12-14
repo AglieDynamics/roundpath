@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ApplicationsList } from "@/components/intake/triage/ApplicationsList";
@@ -7,7 +8,7 @@ import s from "@/components/intake/triage/triage.module.css";
 import { ButtonLink } from "@/components/ui/Button";
 import { PageHeader, Stack } from "@/components/ui/Layout";
 import { ReadOnlyBanner, SoftWall } from "@/components/ui/SoftWall";
-import { EmptyState, PageSkeleton } from "@/components/ui/States";
+import { Alert, EmptyState, PageSkeleton } from "@/components/ui/States";
 import { canView } from "@/lib/entitlements";
 import { countByStatus, listForTriage } from "@/lib/intake/applications";
 import { loadPitchForm } from "@/lib/intake/forms";
@@ -83,6 +84,12 @@ async function Applications({ params, searchParams }: PageProps<"/w/[slug]/portf
       />
       <ReadOnlyBanner ctx={ctx} feature="portfolio" />
       <ViewTabs base={base} current={view} counts={counts} />
+      {rows.some((row) => row.fitScore !== null && row.thesisSet === false) ? (
+        <Alert title="No thesis set">
+          Applications scored without a thesis can’t be ranked by fit. <Link href={`/w/${slug}/portfolio/sourcing`}>Set your thesis in Sourcing</Link>{" "}
+          and new applications are ranked against it.
+        </Alert>
+      ) : null}
       {rows.length === 0 ? (
         <EmptyState
           title={EMPTY[view].title}

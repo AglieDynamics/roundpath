@@ -15,10 +15,15 @@ export type PortfolioHome = {
   counts: Record<DealStage, number>;
   awaiting: DealCard[];
   lateUpdates: LateCompany[];
+  /** Portfolio companies with monthly updates turned on. */
+  companiesWithUpdates: number;
 };
 
-/** Portfolio companies whose monthly update is overdue, by the same rule as the Companies page. */
-async function loadLateUpdates(workspaceId: string, today: string): Promise<LateCompany[]> {
+/**
+ * Portfolio companies whose monthly update is overdue, by the same rule as the Companies page,
+ * and how many companies have updates turned on at all.
+ */
+async function loadLateUpdates(workspaceId: string, today: string): Promise<{ late: LateCompany[]; withUpdates: number }> {
   const rows = await getDb()
     .select({
       id: portfolioCompanies.id,
@@ -32,13 +37,20 @@ async function loadLateUpdates(workspaceId: string, today: string): Promise<Late
     .where(eq(portfolioCompanies.workspaceId, workspaceId))
     .groupBy(portfolioCompanies.id)
     .orderBy(asc(portfolioCompanies.name));
-  return rows
+  const late = rows
     .filter((c) => updateStatus({ updatesEnabled: c.updatesEnabled, addedOn: isoDate(c.createdAt), latestPeriod: c.latestPeriod }, today) === "overdue")
     .map(({ id, name, latestPeriod }) => ({ id, name, latestPeriod }));
+  return { late, withUpdates: rows.filter((c) => c.updatesEnabled).length };
 }
 
 /** Pipeline counts, deals needing action this week and late founder updates. `today` is YYYY-MM-DD. */
 export async function loadPortfolioHome(workspaceId: string, today: string): Promise<PortfolioHome> {
-  const [cards, lateUpdates] = await Promise.all([loadDealCards(workspaceId), loadLateUpdates(workspaceId, today)]);
-  return { total: cards.length, counts: stageCounts(cards), awaiting: dealsAwaitingAction(cards, today), lateUpdates };
+  const [cards, updates] = await Promise.all([loadDealCards(workspaceId), loadLateUpdates(workspaceId, today)]);
+  return {
+    total: cards.length,
+    counts: stageCounts(cards),
+    awaiting: dealsAwaitingAction(cards, today),
+    lateUpdates: updates.late,
+    companiesWithUpdates: updates.withUpdates,
+  };
 }

@@ -11,7 +11,7 @@ import { ScoringPill } from "@/components/intake/triage/Score";
 import { TriageActions } from "@/components/intake/triage/TriageActions";
 import { ValidationList } from "@/components/intake/triage/ValidationList";
 import s from "@/components/intake/triage/triage.module.css";
-import { Card, PageHeader, Pill, Stack } from "@/components/ui/Layout";
+import { Card, PageHeader, Pill, Stack, type Tone } from "@/components/ui/Layout";
 import { ReadOnlyBanner, SoftWall } from "@/components/ui/SoftWall";
 import { PageSkeleton } from "@/components/ui/States";
 import { paymentsReady } from "@/lib/billing/stripe";
@@ -39,16 +39,17 @@ import {
 
 export const metadata: Metadata = { title: "Application" };
 
-const ORDER_STATE_LABEL = {
-  ordered: "Ordered, drafting",
-  ai_draft: "Draft ready",
-  in_review: "In review",
-  questions: "Waiting on questions",
-  released: "Released",
-  shared: "Shared",
-  withdrawn: "Withdrawn",
-  failed: "Failed",
-} as const;
+/** The scorecard order's state as a pill, and what it means while there is no scorecard to read. */
+const ORDER_STATE: Record<OrderRow["state"], { label: string; tone: Tone; detail: string }> = {
+  ordered: { label: "Drafting", tone: "accent", detail: "The scorecard is being drafted and is usually ready within ten minutes." },
+  ai_draft: { label: "Draft ready", tone: "accent", detail: "The draft is done and is released here shortly." },
+  in_review: { label: "In review", tone: "accent", detail: "Reviewers are checking the scorecard before it is released." },
+  questions: { label: "Waiting on questions", tone: "warn", detail: "Reviewers have questions before they release the scorecard." },
+  released: { label: "Released", tone: "ok", detail: "The scorecard is ready." },
+  shared: { label: "Shared", tone: "ok", detail: "The scorecard is ready." },
+  withdrawn: { label: "Withdrawn", tone: "neutral", detail: "The scorecard order was withdrawn, so there is no scorecard." },
+  failed: { label: "Scoring failed", tone: "danger", detail: "The scorecard couldn’t be made. Use Score again to retry." },
+};
 
 /** Inbound scorecards are Evaluate Pro, released as soon as the AI draft is done. */
 const SCORECARD_READY = new Set(["released", "shared"]);
@@ -231,7 +232,7 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
 
           <Card title="Fit score">
             {breakdown ? (
-              <FitBreakdownView breakdown={breakdown} />
+              <FitBreakdownView breakdown={breakdown} thesisHref={`/w/${slug}/portfolio/sourcing`} />
             ) : (
               <p className={s.muted}>The fit score appears here a moment after the application arrives.</p>
             )}
@@ -275,15 +276,22 @@ async function ApplicationDetail({ params, searchParams }: PageProps<"/w/[slug]/
             <Stack tight>
               {order ? (
                 <>
-                  <p>{review?.signed ? <Pill tone="ok">Reviewed by RoundPath</Pill> : ORDER_STATE_LABEL[order.state]}</p>
+                  <p>
+                    {review?.signed ? (
+                      <Pill tone="ok">Reviewed by RoundPath</Pill>
+                    ) : (
+                      <Pill tone={ORDER_STATE[order.state].tone}>{ORDER_STATE[order.state].label}</Pill>
+                    )}
+                  </p>
                   {review?.signed ? (
                     <a href="#human-review">Read the signed scorecard</a>
                   ) : scorecard ? (
                     <a href="#scorecard">Read the scorecard</a>
+                  ) : order.state === "failed" && order.failureReason ? (
+                    <p className={s.muted}>{order.failureReason}</p>
                   ) : (
-                    <p className={`${s.muted} num`}>Evaluate Pro order {order.id}</p>
+                    <p className={s.muted}>{ORDER_STATE[order.state].detail}</p>
                   )}
-                  {order.state === "failed" && order.failureReason ? <p className={s.muted}>{order.failureReason}</p> : null}
                 </>
               ) : (
                 <p className={s.muted}>

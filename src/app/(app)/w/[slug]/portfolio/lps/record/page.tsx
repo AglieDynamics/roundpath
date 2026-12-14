@@ -5,8 +5,9 @@ import { Suspense } from "react";
 import { ComplianceNote } from "@/components/lp/ComplianceNote";
 import { FlowForm, type FlowFormVehicle } from "@/components/lp/FlowForm";
 import hs from "@/components/portfolio/positions/holdings.module.css";
+import { ButtonLink } from "@/components/ui/Button";
 import { PageHeader, Stack } from "@/components/ui/Layout";
-import { Alert, PageSkeleton } from "@/components/ui/States";
+import { Alert, EmptyState, PageSkeleton } from "@/components/ui/States";
 import { canView } from "@/lib/entitlements";
 import { isoDate } from "@/lib/format";
 import { callableAmount, isLpFlowKind } from "@/lib/lp/capital-account";
@@ -66,7 +67,12 @@ async function Record({ params, searchParams }: { params: Promise<{ slug: string
         {!canEditLps(ctx) ? (
           <Alert tone="warn">You can view LPs, but recording calls and distributions needs member access on a plan with LP reporting.</Alert>
         ) : !vehicle ? (
-          <Alert tone="warn">Add a vehicle on the Positions page first.</Alert>
+          <EmptyState
+            title="Add a vehicle first"
+            actions={<ButtonLink href={`/w/${slug}/portfolio/positions#vehicles`}>Open Positions</ButtonLink>}
+          >
+            Calls and distributions are recorded against LP commitments to a vehicle. Add the vehicle on the Positions page.
+          </EmptyState>
         ) : (
           <FlowForm
             slug={slug}
