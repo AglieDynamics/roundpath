@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { absoluteUrl } from "@/lib/http";
 import { enqueueJob } from "@/lib/jobs/queue";
 import { readObject } from "@/lib/storage";
-import { citationLabel, unreadFileClaims, type UnreadFile } from "./claims";
+import { citationLabel, unreadFileClaims, type RegisterClaim, type UnreadFile } from "./claims";
 import {
   extractFigures,
   isConfigurationError,
@@ -21,6 +21,7 @@ import {
   type MaterialFile,
 } from "./claude";
 import { computeFinancials, DEFAULT_FUND_LENS, evaluateRound, reconcileRuns, RECOMMENDATION_LABEL, type InputStage } from "./engine";
+import { extractOfficeFile } from "./extract";
 import { blankInputs, COMPANY_MAX, evaluationInputsSchema, inputStageFor, withExtractedFigures } from "./inputs";
 import { byRole, readability } from "./material";
 import { composeMemo, memoText } from "./memo";
@@ -33,8 +34,8 @@ import { SCORECARD_VERSION, type StoredScorecard } from "./view";
 /** Why a draft failed, in words the founder sees on the order. */
 export const DRAFT_FAILURE = {
   nothingReadable:
-    "None of the files could be read. Upload the deck as a PDF, and the model as PDF or CSV, then start a new evaluation.",
-  noClaims: "We couldn’t find statements to cite in the material. Check that the PDF has readable pages, then try again.",
+    "None of the files could be read. Upload the deck as a PDF and the model as Excel, CSV or PDF, without a password, then start a new evaluation.",
+  noClaims: "We couldn’t find statements to cite in the material. Check that the files have readable text, not only images, then try again.",
   declined: "The AI reader declined to assess this material. Contact support if you think this is a mistake.",
   unusable: "We couldn’t produce a reliable draft from this material. Try again, or contact support if it keeps happening.",
   rejected:
@@ -84,30 +85,53 @@ export function readerFailureReason(error: unknown): string | null {
   return null;
 }
 
-/** Reads the readable files from storage; the rest are listed as unread with the reason. */
+/**
+ * Reads the readable files from storage; the rest are listed as unread with the reason. Excel
+ * and Word files are turned into text here; one that fails is listed as unread, and the parts
+ * of one that the reader's limits leave out are listed too.
+ */
 async function loadMaterialFiles(rows: readonly OrderMaterial[]): Promise<{ readable: MaterialFile[]; unread: UnreadFile[] }> {
   const readable: MaterialFile[] = [];
   const unread: UnreadFile[] = [];
   for (const row of byRole(rows)) {
+    const file = { fileId: row.fileId, fileName: row.fileName };
     const check = readability(row);
     if (!check.readable) {
-      unread.push({ fileId: row.fileId, fileName: row.fileName, reason: check.reason });
+      unread.push({ ...file, reason: check.reason });
       continue;
     }
     const bytes = await readObject(row.storageKey);
-    readable.push(
-      check.kind === "pdf"
-        ? { fileId: row.fileId, fileName: row.fileName, kind: "pdf", bytes }
-        : { fileId: row.fileId, fileName: row.fileName, kind: "text", text: bytes.toString("utf8").replace(/^﻿/, "") },
-    );
+    if (check.kind === "pdf") {
+      readable.push({ ...file, kind: "pdf", bytes });
+      continue;
+    }
+    if (check.kind === "text") {
+      readable.push({ ...file, kind: "text", text: bytes.toString("utf8").replace(/^﻿/, "") });
+      continue;
+    }
+    const extraction = await extractOfficeFile(check.kind, bytes);
+    if (!extraction.readable) {
+      // The founder sees the reason; the parser's own error is for the operator.
+      if (extraction.cause !== undefined) console.error(`Could not parse evaluation file ${row.fileId}`, extraction.cause);
+      unread.push({ ...file, reason: extraction.reason });
+      continue;
+    }
+    readable.push({ ...file, kind: "blocks", blocks: extraction.blocks, context: extraction.context });
+    unread.push(...extraction.omitted.map((part) => ({ ...file, reason: part })));
   }
   return { readable, unread };
 }
 
+type ReadMaterial = { claims: RegisterClaim[]; unread: UnreadFile[]; readableCount: number; release: () => Promise<void> };
+
 /** Reads the material into a cited claims register. The caller must call `release` afterwards. */
-async function readMaterial(rows: readonly OrderMaterial[], context: { company: string; stage: InputStage }, usage: CallUsage[]) {
+async function readMaterial(
+  rows: readonly OrderMaterial[],
+  context: { company: string; stage: InputStage },
+  usage: CallUsage[],
+): Promise<ReadMaterial> {
   const { readable, unread } = await loadMaterialFiles(rows);
-  if (readable.length === 0) return { claims: [] as CitedClaim[], unread, readableCount: 0, release: async () => {} };
+  if (readable.length === 0) return { claims: [], unread, readableCount: 0, release: async () => {} };
   const { documents, release } = await prepareDocuments(readable);
   try {
     const claims = await readClaims(documents, context, usage);

@@ -51,12 +51,12 @@ describe("round figures", () => {
 describe("material", () => {
   const ready = (contentType: string, sizeBytes = 1000) => ({ contentType, sizeBytes, status: "ready" });
 
-  it("reads PDFs and small CSVs, and says why it can't read the rest", () => {
+  it("reads PDFs, Excel, Word and small CSVs, and says why it can't read the rest", () => {
     expect(readability(ready(PDF))).toEqual({ readable: true, kind: "pdf" });
     expect(readability(ready(CSV))).toEqual({ readable: true, kind: "text" });
     expect(readability(ready(CSV, MAX_TEXT_BYTES + 1))).toMatchObject({ readable: false });
-    expect(readability(ready(XLSX))).toEqual({ readable: false, reason: "Excel files can’t be read yet. Export the model as PDF or CSV to have it read." });
-    expect(readability(ready(DOCX))).toMatchObject({ readable: false });
+    expect(readability(ready(XLSX))).toEqual({ readable: true, kind: "xlsx" });
+    expect(readability(ready(DOCX))).toEqual({ readable: true, kind: "docx" });
     expect(readability({ contentType: PDF, sizeBytes: 10, status: "pending" })).toMatchObject({ readable: false });
   });
 

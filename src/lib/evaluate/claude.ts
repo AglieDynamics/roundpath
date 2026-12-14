@@ -9,8 +9,9 @@ import type {
 import type { z } from "zod";
 import type { CitedClaim, EvaluationInputs } from "@/db/schema/evaluation";
 import { env } from "@/lib/env";
-import { parseClaimsRegister, type SourceDocument, type UnreadFile } from "./claims";
+import { parseClaimsRegister, type RegisterClaim, type SourceDocument, type UnreadFile } from "./claims";
 import type { Financials, InputStage } from "./engine";
+import type { TextBlock } from "./extract/types";
 import {
   intakeOutputSchema,
   scoringOutputSchema,
@@ -27,7 +28,8 @@ import type { CallStep, CallUsage } from "./usage";
  * The Claude calls behind an evaluation. Citations and structured outputs can't share a
  * request, so reading and judging are separate calls:
  *   1. readClaims: the documents with citations on, answered as a claims register whose
- *      file and page come from the API's citations;
+ *      file and place come from the API's citations (PDF pages; for Excel and Word, sent as
+ *      custom-content documents of one block per row or paragraph, the cited blocks);
  *   2. scoreRound (and extractFigures when the order has no figures): structured answers
  *      that refer to the register by claim id, validated with Zod before use.
  * Every call streams (long documents, large answers), uses adaptive thinking, and opts into
@@ -82,17 +84,48 @@ export class MaterialTooLarge extends Error {
   }
 }
 
-export type MaterialFile = SourceDocument & ({ kind: "pdf"; bytes: Buffer } | { kind: "text"; text: string });
+/**
+ * A readable file: a PDF as it is, CSV as plain text, or an Excel or Word file as text blocks
+ * (see ./extract) with a note on their layout for the document's uncited context.
+ */
+export type MaterialFile = { fileId: string; fileName: string } & (
+  | { kind: "pdf"; bytes: Buffer }
+  | { kind: "text"; text: string }
+  | { kind: "blocks"; blocks: readonly TextBlock[]; context: string }
+);
 export type PreparedDocument = SourceDocument & { block: BetaRequestDocumentBlock };
 
 function documentBlock(file: MaterialFile, uploadedFileId: string | null): BetaRequestDocumentBlock {
-  const source: BetaRequestDocumentBlock["source"] =
-    file.kind === "text"
-      ? { type: "text", media_type: "text/plain", data: file.text }
-      : uploadedFileId
-        ? { type: "file", file_id: uploadedFileId }
-        : { type: "base64", media_type: "application/pdf", data: file.bytes.toString("base64") };
-  return { type: "document", source, title: file.fileName, citations: { enabled: true } };
+  const base = { type: "document" as const, title: file.fileName, citations: { enabled: true } };
+  switch (file.kind) {
+    case "text":
+      return { ...base, source: { type: "text", media_type: "text/plain", data: file.text } };
+    case "blocks":
+      // Custom content is cited block by block, with no further chunking by the API.
+      return {
+        ...base,
+        source: { type: "content", content: file.blocks.map((b) => ({ type: "text" as const, text: b.text })) },
+        context: file.context,
+      };
+    case "pdf":
+      return {
+        ...base,
+        source: uploadedFileId
+          ? { type: "file", file_id: uploadedFileId }
+          : { type: "base64", media_type: "application/pdf", data: file.bytes.toString("base64") },
+      };
+  }
+}
+
+function materialBytes(file: MaterialFile): number {
+  switch (file.kind) {
+    case "pdf":
+      return file.bytes.byteLength;
+    case "text":
+      return Buffer.byteLength(file.text);
+    case "blocks":
+      return file.blocks.reduce((n, b) => n + Buffer.byteLength(b.text), Buffer.byteLength(file.context));
+  }
 }
 
 /**
@@ -101,13 +134,12 @@ function documentBlock(file: MaterialFile, uploadedFileId: string | null): BetaR
  * uploads and must be called when the draft is done.
  */
 export async function prepareDocuments(files: readonly MaterialFile[]): Promise<{ documents: PreparedDocument[]; release: () => Promise<void> }> {
-  const size = (f: MaterialFile) => (f.kind === "pdf" ? f.bytes.byteLength : Buffer.byteLength(f.text));
-  let inline = files.reduce((n, f) => n + size(f), 0);
+  let inline = files.reduce((n, f) => n + materialBytes(f), 0);
   const toUpload = new Set<string>();
-  for (const f of [...files].filter((f) => f.kind === "pdf").sort((a, b) => size(b) - size(a))) {
+  for (const f of [...files].filter((f) => f.kind === "pdf").sort((a, b) => materialBytes(b) - materialBytes(a))) {
     if (inline <= INLINE_BYTES) break;
     toUpload.add(f.fileId);
-    inline -= size(f);
+    inline -= materialBytes(f);
   }
 
   const uploaded: string[] = [];
@@ -131,7 +163,12 @@ export async function prepareDocuments(files: readonly MaterialFile[]): Promise<
         uploaded.push(meta.id);
         fileId = meta.id;
       }
-      documents.push({ fileId: f.fileId, fileName: f.fileName, block: documentBlock(f, fileId) });
+      documents.push({
+        fileId: f.fileId,
+        fileName: f.fileName,
+        ...(f.kind === "blocks" ? { anchors: f.blocks.map((b) => b.anchor) } : {}),
+        block: documentBlock(f, fileId),
+      });
     }
     return { documents, release };
   } catch (error) {
@@ -168,13 +205,13 @@ const requestBase = () => ({
 
 /**
  * Step 1: reads the documents with citations on and returns the claims register. Each claim
- * carries the file and page from the API's citation.
+ * carries the file and the page, sheet and rows, or paragraphs from the API's citation.
  */
 export async function readClaims(
   documents: readonly PreparedDocument[],
   context: { company: string; stage: InputStage },
   usage: CallUsage[],
-): Promise<CitedClaim[]> {
+): Promise<RegisterClaim[]> {
   const message = await anthropic()
     .beta.messages.stream({
       ...requestBase(),

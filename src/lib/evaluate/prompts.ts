@@ -34,7 +34,9 @@ Write one claim per line, in exactly this form, and nothing else:
 
 Tags: D1 unit economics, D2 financial model and plan, D3 market sizing, D4 moat and IP, D5 founders and capital allocation, D6 exit and comparables, D7 customer concentration, D8 regulatory and compliance, G company, round and anything else.
 
-Cite the passage each claim comes from, so every line carries a citation. Never write page or slide numbers yourself: the citation records where the claim is. No headings, numbering, commentary or summary. If a figure appears in several places, register it once from the clearest passage; if two passages disagree, register both.`;
+Cite the passage each claim comes from, so every line carries a citation. Never write page, slide, sheet, row or paragraph numbers yourself: the citation records where the claim is. No headings, numbering, commentary or summary. If a figure appears in several places, register it once from the clearest passage; if two passages disagree, register both.
+
+Spreadsheets arrive one row per passage, with the cells in column order. When a figure's year, period or unit is given by a heading row or column, say it in the claim ("Revenue in 2027 is 1840 thousand EUR") and cite the row that holds the figure.`;
 
 export function claimsRequest(context: { company: string; stage: InputStage }): string {
   return [
@@ -50,8 +52,8 @@ export function registerText(claims: readonly CitedClaim[]): string {
 
 function unreadText(unread: readonly UnreadFile[]): string {
   return unread.length === 0
-    ? "Every file was read."
-    : `These files could not be read, so the material may hold more than the register shows:\n${unread.map((f) => `- ${f.fileName}: ${f.reason}`).join("\n")}`;
+    ? "Every file was read in full."
+    : `Some of the material could not be read, so it may hold more than the register shows:\n${unread.map((f) => `- ${f.fileName}: ${f.reason}`).join("\n")}`;
 }
 
 // ---------- intake: figures for the engine, each tied to a claim ----------

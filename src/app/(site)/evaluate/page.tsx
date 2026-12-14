@@ -47,7 +47,7 @@ export default function EvaluatePage() {
           <ol className={s.steps}>
             <li>
               <h3>Upload your material</h3>
-              <p>Your deck as a PDF, the financial model as PDF or CSV, and any documents an investor would ask for.</p>
+              <p>Your deck as a PDF, the financial model as Excel, PDF or CSV, and any documents an investor would ask for, including Word files.</p>
             </li>
             <li>
               <h3>Claude reads every page</h3>
