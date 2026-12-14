@@ -1,7 +1,7 @@
 import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { after } from "next/server";
-import { getDb } from "@/db";
+import { getDb, type Tx } from "@/db";
 import { jobs } from "@/db/schema";
 
 export type JobPayload = Record<string, unknown>;
@@ -13,6 +13,8 @@ type EnqueueOptions = {
   /** While a job with this key is queued or running, enqueueing it again does nothing. */
   dedupeKey?: string;
   maxAttempts?: number;
+  /** Queues the job inside this transaction, so it exists only if the transaction commits. */
+  tx?: Tx;
 };
 
 /**
@@ -20,7 +22,7 @@ type EnqueueOptions = {
  * (`after`); the cron sweep picks up anything scheduled for later or left behind.
  */
 export async function enqueueJob(type: string, payload: JobPayload, opts: EnqueueOptions = {}): Promise<void> {
-  await getDb()
+  await (opts.tx ?? getDb())
     .insert(jobs)
     .values({
       type,
