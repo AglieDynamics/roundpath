@@ -1,0 +1,2 @@
+CREATE INDEX "listings_published_idx" ON "listings" USING btree ("published","published_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "deals_listing_idx" ON "deals" USING btree ("workspace_id","source_listing_workspace_id") WHERE "deals"."source_listing_workspace_id" is not null;

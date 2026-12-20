@@ -126,6 +126,29 @@
   margin-left: auto;
   min-height: 42px;
 }
+.signIn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.signIn:hover {
+  background: var(--zone);
+}
+.signIn + .headerCta {
+  margin-left: 0;
+}
+/* As specific as `.nav a`, which would otherwise show the menu's copy of Sign in on desktop. */
+.nav .navSignIn {
+  display: none;
+}
 .menuToggle {
   display: none;
   flex: none;
@@ -182,6 +205,19 @@
   }
   .header[data-open] .nav {
     display: flex;
+  }
+  .signIn {
+    display: none;
+  }
+  .signIn + .headerCta {
+    margin-left: auto;
+  }
+  .nav .navSignIn {
+    display: flex;
+    margin-top: 6px;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    color: var(--acc);
   }
   .nav a {
     min-height: 48px;
@@ -1003,63 +1039,6 @@
   }
 }
 
-/* ---------- roadmap ---------- */
-.road {
-  list-style: none;
-  margin: 40px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 2px solid var(--line);
-}
-.road li {
-  position: relative;
-  padding: 22px 20px 0 0;
-}
-.road li::before {
-  content: "";
-  position: absolute;
-  top: -8px;
-  left: 0;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--bg);
-  border: 3px solid var(--acc);
-}
-.road li:first-child::before {
-  background: var(--acc);
-}
-.weeks {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--acc);
-}
-.road h3 {
-  font-size: 18px;
-  margin-top: 6px;
-}
-.road p {
-  margin-top: 8px;
-  font-size: 15px;
-  color: var(--mute);
-}
-@media (max-width: 1000px) {
-  .road {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-top: 0;
-    row-gap: 28px;
-  }
-  .road li {
-    border-top: 2px solid var(--line);
-  }
-}
-@media (max-width: 560px) {
-  .road {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* ---------- access form ---------- */
 .access {
   display: grid;
@@ -1261,6 +1240,22 @@
   max-width: 110ch;
   display: grid;
   gap: 8px;
+}
+.legalNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.legalNav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--mute);
+  font-weight: 600;
+  text-decoration: none;
+}
+.legalNav a:hover {
+  color: var(--ink);
 }
 .priceNote {
   margin-top: 20px;

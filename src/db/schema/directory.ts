@@ -61,8 +61,9 @@ export const investors = pgTable(
 );
 
 /**
- * Matching Engine layer 5 (investor intent): reply behaviour per investor, aggregated
- * from outcomes. Counts only, never content.
+ * Published outcome aggregates per investor (Matching Engine layers 4 and 5), written only by
+ * the daily rollup and only for investors past the evidence threshold. Each figure is a band
+ * floor (0, 5, 10, 25), never an exact count, and never content.
  */
 export const investorStats = pgTable("investor_stats", {
   investorId: text("investor_id")
@@ -95,9 +96,17 @@ export const outcomes = pgTable(
     matchScore: integer("match_score"),
     /** Hash of the originating record so the same event is never counted twice. */
     dedupeHash: text("dedupe_hash").notNull().unique(),
+    /**
+     * Keyed pseudonym (HMAC) of the independent party that recorded the outcome, distinct per
+     * investor: counts distinct parties for the evidence threshold without revealing them.
+     * Null while the outcome waits for the daily rollup to publish it; "uncounted" once
+     * published from a contributor that isn't a party (trial, free or investor workspace).
+     */
+    contributorKey: text("contributor_key"),
+    /** The day the event happened. */
     createdAt: createdAt(),
   },
-  (t) => [index("outcomes_investor_idx").on(t.investorId)],
+  (t) => [index("outcomes_investor_idx").on(t.investorId, t.kind, t.createdAt)],
 );
 
 /** A person's saved investors (Free: 25). */
@@ -128,6 +137,8 @@ export const matchProfiles = pgTable("match_profiles", {
   roundSizeUsd: amount("round_size_usd"),
   keywords: text("keywords"),
   investorTypes: text("investor_types"),
+  /** Match's "only firms with stage or sector data" filter. */
+  onlyWithData: boolean("only_with_data").notNull().default(true),
   workspaceId: uuid("workspace_id"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

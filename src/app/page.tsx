@@ -1,7 +1,9 @@
 import Image from "next/image";
+import Link from "next/link";
 import { AccessForm } from "@/components/landing/AccessForm";
 import { BackToTop } from "@/components/landing/BackToTop";
 import { ArrowIcon, CheckIcon, CrossIcon, LoopIcon } from "@/components/landing/icons";
+import { LegalLinks } from "@/components/landing/LegalLinks";
 import { Pricing } from "@/components/landing/Pricing";
 import { SiteHeader } from "@/components/landing/SiteHeader";
 import s from "@/components/landing/landing.module.css";
@@ -59,13 +61,6 @@ const INTAKE = [
   ["Triage in Inbound", "Sorted by score. Pass with a template reply, ask for more, or move to Screening. Scores never auto-reject.", "deal.stage_changed"],
 ] as const;
 
-const PHASES = [
-  ["Weeks 1–6", "Paywall and Raise CRM", "Accounts, plans, the investor pipeline from Match, tracked deck links and the submission tracker."],
-  ["Weeks 7–12", "Paid evaluations", "File uploads, Premium orders, the named reviewer roster, gate timeline and verification pages."],
-  ["Weeks 13–18", "Portfolio and pitch intake", "Deal pipeline, embeddable form, validation and scoring, positions and founder update links."],
-  ["Weeks 19–24", "API and LP reporting", "Public API with webhooks and a sandbox, HubSpot and Zapier, fund metrics, LP reporting and portal."],
-] as const;
-
 function FeatureList({ items }: { items: readonly (readonly [string, string])[] }) {
   return (
     <ul className={s.features}>
@@ -100,9 +95,9 @@ export default function Home() {
                 reply recorded on one side sharpens the matches on the other.
               </p>
               <div className={s.heroCtas}>
-                <a href="#access" className={s.btn}>
-                  Request early access <ArrowIcon />
-                </a>
+                <Link href="/sign-up?next=%2Fapp" className={s.btn}>
+                  Create a free account <ArrowIcon />
+                </Link>
                 <a href="#pricing" className={s.btnOnDark}>
                   See pricing
                 </a>
@@ -457,50 +452,29 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="roadmap" className={`${s.band} ${s.zone}`} aria-labelledby="road-title">
-          <div className="wrap">
-            <p className={s.kicker}>Roadmap</p>
-            <h2 id="road-title" className={s.h2}>
-              Shipping in four phases.
-            </h2>
-            <p className={s.lead}>
-              About 24 weeks in all. Early access teams get each part as it ships.
-            </p>
-            <ol className={s.road}>
-              {PHASES.map(([weeks, title, text]) => (
-                <li key={title}>
-                  <span className={s.weeks}>{weeks}</span>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section id="access" className={s.band} aria-labelledby="access-title">
+        <section id="demo" className={s.band} aria-labelledby="demo-title">
           <div className={`wrap ${s.access}`}>
             <div>
-              <p className={s.kicker}>Early access</p>
-              <h2 id="access-title" className={s.h2}>
-                Be one of the first teams on RoundPath.
+              <p className={s.kicker}>Talk to us</p>
+              <h2 id="demo-title" className={s.h2}>
+                Book a demo, or ask us anything.
               </h2>
               <p className={s.lead}>
-                We are onboarding founders and investors in small groups while each phase ships. Tell us who you
-                are and what you want to run first.
+                Investor Fund is set up with a demo: your vehicles, LPs and team, the API and LP reporting. Founders
+                and angels can start on their own, or tell us what you want to run first.
               </p>
               <ul className={s.accessPoints}>
                 <li>
                   <CheckIcon />
                   <span>
-                    <b>Founders</b> start with the Raise CRM and a 14-day Founder Pro trial.
+                    <b>Founders</b> create a free account and start a 14-day Founder Pro trial.
                   </span>
                 </li>
                 <li>
                   <CheckIcon />
                   <span>
-                    <b>Investors</b> start with Portfolio and a 14-day Investor Pro trial, or a demo for Investor
-                    Fund.
+                    <b>Angels and syndicates</b> start Portfolio with a 14-day Investor Pro trial. <b>Funds</b> get
+                    Investor Fund by demo.
                   </span>
                 </li>
                 <li>
@@ -530,7 +504,7 @@ export default function Home() {
               <a href="#evaluations">Evaluations</a>
               <a href="#portfolio">Portfolio</a>
               <a href="#pricing">Pricing</a>
-              <a href="#access">Early access</a>
+              <a href="#demo">Book a demo</a>
             </nav>
           </div>
           <div className={s.legal}>
@@ -540,6 +514,7 @@ export default function Home() {
               or a valuation for accounting or tax.
             </p>
             <p>© RoundPath.tech</p>
+            <LegalLinks />
           </div>
         </div>
       </footer>

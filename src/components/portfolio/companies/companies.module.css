@@ -1,0 +1,95 @@
+/* Portfolio companies and their founder updates. Brand tokens come from globals.css. */
+
+.linkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.linkRow > span {
+  min-height: 44px;
+  align-items: center;
+}
+
+.figure {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+}
+.trendCell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.up {
+  color: var(--ok);
+}
+.down {
+  color: var(--danger);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 20px 24px;
+}
+
+.updates {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.update {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.updateHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.updateHead h3 {
+  font-size: 16px;
+}
+.notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px 20px;
+}
+.notes h4 {
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: var(--mute);
+  font-family: var(--font-text);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.notes p {
+  white-space: pre-line;
+  font-size: 14.5px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--mute);
+}
+
+.copyError {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--danger);
+}

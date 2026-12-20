@@ -113,7 +113,7 @@ export const staffRole = pgEnum("staff_role", [
   "valuation_lead",
   "partner",
 ]);
-export const messageAuthor = pgEnum("message_author", ["founder", "reviewer", "system"]);
+export const messageAuthor = pgEnum("message_author", ["founder", "investor", "reviewer", "system"]);
 
 export const instrument = pgEnum("instrument", ["equity", "safe", "convertible", "token", "other"]);
 export const markMethod = pgEnum("mark_method", [
@@ -171,3 +171,5 @@ export const actorType = pgEnum("actor_type", ["user", "staff", "api_key", "ai",
 export const jobStatus = pgEnum("job_status", ["queued", "running", "done", "failed"]);
 export const apiKeyEnv = pgEnum("api_key_env", ["live", "test"]);
 export const deliveryStatus = pgEnum("delivery_status", ["pending", "succeeded", "failed"]);
+export const integrationProvider = pgEnum("integration_provider", ["google", "microsoft", "hubspot"]);
+export const integrationStatus = pgEnum("integration_status", ["active", "needs_reconnect", "disconnected"]);

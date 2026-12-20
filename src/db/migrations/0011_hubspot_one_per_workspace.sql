@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "integration_connections_hubspot_idx" ON "integration_connections" USING btree ("workspace_id") WHERE "integration_connections"."provider" = 'hubspot';

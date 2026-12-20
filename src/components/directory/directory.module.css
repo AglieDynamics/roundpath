@@ -1,0 +1,322 @@
+/* Directory: result cards, sorting, active filters, pages and the investor profile. */
+
+.results {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.resultsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+.resultsHead h2 {
+  font-size: clamp(21px, 2.4vw, 26px);
+}
+.resultsSub {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--mute);
+}
+
+.sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+}
+.sortLabel {
+  margin-right: 6px;
+  color: var(--mute);
+}
+.sort a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--mute);
+  text-decoration: none;
+  font-weight: 500;
+}
+.sort a:hover {
+  color: var(--ink);
+  background: var(--zone);
+}
+.sort a[aria-current="true"] {
+  color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 8%, transparent);
+  font-weight: 600;
+}
+
+.active {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.active a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--acc) 40%, var(--line));
+  background: color-mix(in srgb, var(--acc) 8%, var(--card));
+  color: var(--acc);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.active a:hover {
+  border-color: var(--acc);
+}
+.active .clearAll {
+  border-color: transparent;
+  background: transparent;
+  color: var(--mute);
+}
+.active .clearAll:hover {
+  color: var(--ink);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s ease;
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--acc) 45%, var(--line));
+}
+.cardTop {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.cardTitle {
+  font: 600 16px/1.3 var(--font-text);
+  letter-spacing: 0;
+}
+.cardTitle a {
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.cardTitle a:hover {
+  color: var(--acc);
+  text-decoration: underline;
+}
+.meta {
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tags li {
+  font-size: 12.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--zone);
+  white-space: nowrap;
+}
+.tags .stageTag {
+  color: var(--acc);
+  font-weight: 600;
+}
+.description {
+  font-size: 14px;
+  color: var(--mute);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.websiteLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--acc);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.websiteLink:hover {
+  background: var(--zone);
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+}
+.pagination a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+.pagination a:hover {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+.pagination a[aria-current="page"] {
+  background: var(--brand-gradient);
+  border-color: transparent;
+  color: #fff;
+}
+.gap {
+  min-width: 24px;
+  text-align: center;
+  color: var(--mute);
+}
+
+/* ---------- investor profile ---------- */
+.profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+@media (min-width: 960px) {
+  .profile {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+.profileMain {
+  display: grid;
+  gap: 18px;
+}
+.profileLead {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.profileDescription {
+  font-size: 16.5px;
+  max-width: 68ch;
+}
+.facts {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+.factRow {
+  display: grid;
+  grid-template-columns: minmax(120px, 190px) minmax(0, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+.factRow:last-child {
+  border-bottom: 0;
+}
+.factRow dt,
+.factRow dd {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+.factRow dt {
+  color: var(--mute);
+  background: var(--zone);
+  font-weight: 500;
+}
+@media (max-width: 520px) {
+  .factRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .factRow dt {
+    padding-bottom: 4px;
+  }
+}
+.aside {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+@media (min-width: 960px) {
+  .aside {
+    position: sticky;
+    top: calc(var(--header-h) + 16px);
+  }
+}
+.aside h2 {
+  font-size: 16px;
+}
+.asideActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.note {
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-weight: 600;
+  font-size: 14.5px;
+  text-decoration: none;
+}
+.backLink:hover {
+  text-decoration: underline;
+}

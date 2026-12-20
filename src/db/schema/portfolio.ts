@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   date,
@@ -83,7 +84,13 @@ export const deals = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("deals_workspace_stage_idx").on(t.workspaceId, t.stage)],
+  (t) => [
+    index("deals_workspace_stage_idx").on(t.workspaceId, t.stage),
+    // A listed startup is added to an investor's pipeline at most once.
+    uniqueIndex("deals_listing_idx")
+      .on(t.workspaceId, t.sourceListingWorkspaceId)
+      .where(sql`${t.sourceListingWorkspaceId} is not null`),
+  ],
 );
 
 export const dealDocuments = pgTable(
@@ -212,7 +219,14 @@ export const positions = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("positions_vehicle_idx").on(t.vehicleId), index("positions_company_idx").on(t.companyId)],
+  (t) => [
+    index("positions_vehicle_idx").on(t.vehicleId),
+    index("positions_company_idx").on(t.companyId),
+    // A SAFE or note converts once.
+    uniqueIndex("positions_converted_from_idx")
+      .on(t.convertedFromId)
+      .where(sql`${t.convertedFromId} is not null`),
+  ],
 );
 
 /** Mark history. Marks are appended, never overwritten. */
@@ -255,6 +269,8 @@ export const companyUpdates = pgTable(
     asks: text("asks"),
     submittedByEmail: text("submitted_by_email"),
     submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Last edit by the submitter (submittedAt stays the first send, which bounds the edit window). */
+    updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("company_updates_period_idx").on(t.companyId, t.period)],
 );
@@ -319,13 +335,15 @@ export const cashFlows = pgTable(
     /** Positive amount in the vehicle currency; direction comes from kind. */
     amount: amount("amount").notNull(),
     flowDate: date("flow_date", { mode: "string" }).notNull(),
+    /** Capital calls only: the call (notice) date, kept when the call is received and flowDate becomes the date received. */
+    calledOn: date("called_on", { mode: "string" }),
     dueDate: date("due_date", { mode: "string" }),
     noticeSentAt: timestamp("notice_sent_at", { withTimezone: true }),
     note: text("note"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("cash_flows_vehicle_idx").on(t.vehicleId, t.flowDate)],
+  (t) => [index("cash_flows_vehicle_idx").on(t.vehicleId, t.flowDate), index("cash_flows_position_idx").on(t.positionId)],
 );
 
 /** Editable LP letter template with {{placeholders}}. */
@@ -496,6 +514,13 @@ export const applications = pgTable(
     scoredAt: timestamp("scored_at", { withTimezone: true }),
     evaluationOrderId: uuid("evaluation_order_id"),
     reviewRequested: boolean("review_requested").notNull().default(false),
+    /** The Premium review order when the investor asked RoundPath reviewers to sign the scorecard. */
+    reviewOrderId: uuid("review_order_id"),
+    /**
+     * Whether the founder was told, when applying, that they'd receive their deck scorecard
+     * (the form's setting then). Only these founders are sent it.
+     */
+    scorecardToFounder: boolean("scorecard_to_founder").notNull().default(false),
     passReason: text("pass_reason"),
     dealId: uuid("deal_id"),
     /** Founder's RoundPath workspace when they applied while signed in. */

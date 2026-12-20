@@ -1,0 +1,225 @@
+/* Shortlist: save buttons, the table and the signed-out introduction. */
+
+.save {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.saveError {
+  flex-basis: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.count {
+  font: 700 18px var(--font-display);
+}
+.exportLink {
+  composes: btn secondary small from "../ui/ui.module.css";
+}
+.meta {
+  font-size: 13.5px;
+  color: var(--mute);
+}
+
+.tableWrap {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+.table th {
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mute);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--zone);
+  white-space: nowrap;
+}
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table tbody tr[aria-busy="true"] {
+  opacity: 0.6;
+}
+.selectCell {
+  width: 48px;
+}
+.investor {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 200px;
+}
+.name {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.name:hover {
+  color: var(--acc);
+  text-decoration: underline;
+}
+.score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 10%, transparent);
+}
+.input {
+  min-height: 40px;
+  width: 100%;
+  min-width: 140px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+}
+.input:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 0;
+  border-color: var(--acc);
+}
+.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.noteField {
+  display: grid;
+  gap: 4px;
+  min-width: 200px;
+}
+.noteState {
+  font-size: 12.5px;
+  color: var(--mute);
+}
+.noteState:empty {
+  display: none;
+}
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.rowError {
+  flex-basis: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--danger);
+}
+
+/* Rows become cards on narrow screens, each cell labelled from data-label. */
+@media (max-width: 760px) {
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+  }
+  .table tr {
+    position: relative;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .table td {
+    padding: 6px 0;
+    border-bottom: 0;
+  }
+  .table td[data-label]:not([data-label="Investor"])::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--mute);
+  }
+  .selectCell {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: auto;
+  }
+  .rowActions {
+    justify-content: flex-start;
+    padding-top: 8px;
+  }
+}
+
+/* ---------- signed out ---------- */
+.intro {
+  display: grid;
+  gap: 18px;
+  max-width: 760px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.intro h2 {
+  font-size: 22px;
+}
+.points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.points li {
+  display: grid;
+  gap: 4px;
+  padding-left: 14px;
+  border-left: 3px solid transparent;
+  border-image: var(--brand-gradient) 1;
+}
+.points span {
+  color: var(--mute);
+  font-size: 14.5px;
+}
+.introActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

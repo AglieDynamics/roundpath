@@ -15,6 +15,90 @@
       "when": 1796989194585,
       "tag": "0001_access_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796995723290,
+      "tag": "0002_two_factor_lockout",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797083922144,
+      "tag": "0003_integration_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797093591115,
+      "tag": "0004_auth_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797116517469,
+      "tag": "0005_portfolio_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797116910812,
+      "tag": "0006_holdings_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797178741367,
+      "tag": "0007_order_files_cascade",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797236386085,
+      "tag": "0008_cash_flows_called_on",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797236869437,
+      "tag": "0009_quality_samples_second_grade",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797248657391,
+      "tag": "0010_integrations_and_application_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797250847264,
+      "tag": "0011_hubspot_one_per_workspace",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797251184758,
+      "tag": "0012_outreach_per_investor_and_one_mailbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797253899941,
+      "tag": "0013_review_fix_schema",
+      "breakpoints": true
     }
   ]
 }

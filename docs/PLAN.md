@@ -15,18 +15,21 @@ founders, investors and LPs can use it, and Stripe, the REST API and webhooks ar
   Mutations are server actions that call `refresh()`.
 - Postgres + Drizzle ORM (`src/db`). Local: Homebrew Postgres, database `roundpath`.
   Production: Neon, EU region.
-- Better Auth (email + password, email verification, two-factor TOTP). Not yet wired.
+- Better Auth (email + password, email verification, two-factor TOTP; Google and
+  Microsoft sign-in once configured).
 - S3-compatible storage. Local: SeaweedFS in docker-compose (MinIO images are no longer
   published). Production: AWS S3 eu-central-1 or Cloudflare R2 (EU). Uploads go browser to
   storage with presigned PUT; downloads are logged, then redirected to a short-lived URL.
 - Email over SMTP. Local: Mailpit (inbox http://localhost:8025).
 - Stripe Checkout, Customer Portal, Stripe Tax, webhooks. Trials (14 days, no card) run in-app.
 - Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`). Deck scoring is two calls:
-  1) PDF document with `citations` on, to extract a claims register with page numbers;
+  1) PDF documents (and Excel/Word as custom-content documents) with `citations` on, to
+     extract a claims register cited by page, sheet and row, or paragraph;
   2) structured output scoring the eight dimensions against those claim ids.
   (Citations and structured outputs cannot be combined in one request.) Decks over 32 MB
   go through the Files API.
-- Jobs: `jobs` table, run by `after()` on enqueue and by Vercel Cron every minute.
+- Jobs: `jobs` table, run by `after()` on enqueue and by `/api/cron/jobs`, called every 5
+  minutes by a GitHub Actions workflow (or every minute by Vercel Pro cron).
 - Plain CSS with the brand tokens documented in `brand.md`.
 
 ## Done
@@ -45,39 +48,102 @@ founders, investors and LPs can use it, and Stripe, the REST API and webhooks ar
 - Public landing page (`src/app/page.tsx`, `src/components/landing/`) with a working
   early-access form (`access_requests` table, notification email), deployed on Vercel.
 
-## Next, in order
+## Phase 1 (built on feat/phase-1, not yet merged to main)
 
-1. Foundation (one person, before any parallel work):
-   `lib/entitlements.ts` (pure: plan, trial, read-only for
-   90 days after downgrade; unit-tested), `lib/storage.ts`, `lib/audit.ts`,
-   `lib/jobs.ts`, `lib/stripe.ts`, `lib/auth.ts` + `/api/auth/[...all]`, `lib/session.ts`
-   (data access layer: requireUser, requireWorkspace(slug, minRole), requireStaff),
-   `proxy.ts`, globals.css tokens, UI primitives (button, field, dialog, board, table, KPI,
-   pill, empty/error/skeleton, soft wall), site header and footer, sign-in/up, onboarding
-   (create a founder or investor workspace), workspace shell `/w/[slug]`.
-2. Then parallel work, one owner per directory (schema is frozen; changes go through one person):
-   - Public MVP port: Directory, Match (rule score from the old site + layers 1–3 and 6),
-     Shortlist (Free: 25), Matching Engine page, About, Pricing.
-   - Raise CRM: pipeline board from Match/Shortlist, outreach log and tasks, tracked deck links
-     with viewer `/d/[slug]` (pdf.js, time per page), submission tracker with 14-day reminders,
-     data room with verified-email access log and watermark, round dashboard and PDF export,
-     Sourcing listing.
-   - Evaluations: engine port from the old Evaluate (`W` weights, kill-switches, valuation),
-     Claude pipeline, orders (Snapshot free, Pro monthly with Founder Pro, Premium paid per
-     order), reviewer roster and gates G1–G6 with the operating rules, questions thread with
-     clock pause, release, shared tracked reports, `/verify/[id]` page with content hash,
-     quality sampling.
-   - Portfolio: home, deal pipeline (board + table), company page, signed diligence items,
-     IC memo to PDF and Word, positions and mark history, SAFE/note conversion, founder update
-     links `/u/[slug]`, KPI charts, runway alerts, Sourcing.
-   - Pitch intake and API: hosted form `/apply/[slug]` + embed script, validation (DNS lookup,
-     email domain, duplicates, thesis), scoring job, `/api/v1` with keys, scopes, 600/min rate
-     limit, webhooks signed with HMAC-SHA256 and retried for 24 hours, sandbox workspace,
-     OpenAPI document.
-   - Fund and LP: vehicles, cash flow ledger, TVPI/DPI/RVPI and gross/net IRR per vehicle,
-     LP letters and capital account statements (template editor, PDF archive, send log),
-     LP portal, co-invest soft commitments, capital calls and distributions.
-3. Deploy to Vercel (Neon, storage bucket, SMTP, Stripe webhook endpoint, cron).
+Sign-in with email confirmation, password reset and authenticator two-factor (backup
+codes too); founder and investor workspaces with roles; plans, 14-day trials, 90-day
+read-only after a downgrade and soft walls; direct-to-storage uploads; a Postgres job
+queue with daily crons; Match, Directory and Shortlist; the Raise board, investor page,
+outreach, tasks, round dashboard and CSV/PDF exports; versioned decks, tracked links with
+a page-timing viewer and submissions with 14-day reminders; Stripe billing (off until
+keys are set), members and invites, account security. Reviewed for security; DB-backed
+auth rate limits and security headers added.
+
+## Phase 2 and 3 (built on feat/phase-1, not yet merged to main)
+
+- Evaluate: the engine ported from the earlier site, the two-step Claude pipeline (claims
+  register with page citations, then structured scoring against claim ids), Snapshot and
+  Pro orders for founders with the monthly Pro allowance, memo PDF, public /evaluate page.
+- Portfolio: home, deal pipeline, deal page with signed diligence and IC memo (PDF/Word),
+  Sourcing (founder listings ranked by investor thesis, weekly digest).
+- Holdings: vehicles, positions and mark history, SAFE/note conversion, founder update
+  links, KPIs and runway alerts, fund metrics with drill-down.
+- Data room: folders, verified-email access per investor (6-digit code), per-file view
+  log, watermark with the viewer's email, one-click revoke; access shown on the investor page.
+- Pitch intake: hosted form `/apply/[slug]` and the `/embed/{slug}.js` script (Investor
+  Fund; only `/apply/{slug}?embed=1` may be framed), validation (DNS, email domain,
+  duplicates, thesis), fit score plus an Evaluate Pro scorecard per deck, triage in
+  Portfolio → Applications with the scorecard on each application.
+- Public API v1: keys with read/write scope and live/test (sandbox) modes, 600/min rate
+  limit, OpenAPI 3.1 at `/api/v1/openapi.json`, developer docs in settings. Signed
+  webhooks for applications, deal stage changes, marks and founder updates, retried for
+  24 hours.
+- Premium evaluations, founder side: card payment through Stripe Checkout, delivery
+  promise with a clock that pauses on reviewer questions, gate timeline by role, answers
+  with files, withdrawal and late-delivery refunds, one free re-review, signed reports,
+  shared `/r` links with view logs and a `/verify` page (SHA-256 of the signed report).
+- Premium review console at `/review` for RoundPath's roster (`pnpm review:add` for the
+  first lead): queue by promise with SLA colours, six gates with checklists, evidence,
+  overrides and send-backs, questions to the founder, release, blind quality sampling,
+  SLA emails to leads. Shared rules in `src/lib/review/rules.ts`.
+- LP side (Investor Fund): LPs and commitments, capital calls and distributions per LP,
+  capital accounts, quarterly letters and capital account statements (templates, frozen
+  archive, PDF, send log), LP portal by invite, co-invest offers with soft commitments.
+
+## Integrations, inbound reviews and launch readiness (built on feat/phase-1)
+
+- Inbound: founders receive their AI scorecard when the investor's form promised it at the
+  time they applied (one link per application, which the investor can turn off);
+  investors buy a human Premium review of an application at the per-stage Premium price;
+  pitch forms show the investor's logo.
+- Google and Microsoft sign-in (provider-verified emails only; people with two-factor use
+  email sign-in), Gmail and Outlook outreach sync from message headers only, limited to
+  investor contacts the mailbox owner confirmed, and a one-way HubSpot deal sync for
+  Investor Fund workspaces. Each appears once its keys are set.
+- Evaluate reads Excel and Word files, cited by sheet and row or paragraph, behind a strict
+  zip check and in an isolated worker with heap limits and a hard timeout.
+- Match learns from outcomes (Matching Engine layers 4 and 5): replies, meetings, passes and
+  investments, published once a day as bands, and only for investors with 5 outcomes from
+  3 independent paying parties; hashes are keyed from APP_ENCRYPTION_KEY.
+- Launch: privacy, terms and imprint pages; account and workspace deletion (password or a
+  recent sign-in, durable storage cleanup); docs/DEPLOY.md; a GitHub Actions job runner
+  every 5 minutes; /api/health, robots.txt, the sitemap and branded error pages.
+- Reviewed for security and correctness and checked in the browser at 1440 and 375 px;
+  the findings are fixed.
+
+## Next
+
+1. The owner's setup in docs/DEPLOY.md, then merge feat/phase-1 to main.
+2. Decisions waiting on the owner:
+   - the legal entity's details in src/lib/legal.ts and a lawyer's review of the
+     privacy policy, terms and imprint;
+   - whether evaluation orders (and their files) are kept 7 years after a workspace is
+     deleted, as the spec's review evidence rule suggests (today deletion removes them, and
+     the privacy policy says so).
+3. Later: a deal stage history table (outcomes record a deal's current stage only), an
+   explicit 7-year purge job, proxying directory logos instead of loading them from each
+   investor's site, and a Zapier app (webhooks and the API cover Zapier until then).
+
+## Known gaps
+
+- Nothing has run against live Stripe, Claude, Google, Microsoft or HubSpot yet: each is
+  built against its documented API and unit-tested, and checked locally through the same
+  code paths their webhooks and callbacks use. Test each with its test keys (DEPLOY.md).
+- Gmail sync needs Google's verification of the restricted gmail.metadata scope (with a
+  yearly security assessment); until then only listed test users can connect Gmail.
+- Match learning stays inactive until at least 3 paying parties have recorded outcomes
+  for an investor.
+- On Vercel Hobby the job runner is the GitHub Actions workflow (every 5 minutes); Vercel
+  Pro can run it every minute instead (DEPLOY.md).
+- The worker's heap limit is overridden by a process-wide `--max-old-space-size`; the
+  per-part caps are the main defence. Check the worker chunk in the first Vercel build.
+- The data room watermark deters casual sharing; a determined viewer can still capture the screen.
+- The second partner's blind read hides the released grade on the quality page only; the
+  order page still shows it.
+- `/verify/{id}` still shows signers and dates after the founder turns a link off (by
+  design; it shows no report content).
+- Unknown share links (`/r`, `/verify`, `/c`, `/room`) render a not-found page with HTTP
+  200, a limit of streaming with Cache Components; they're marked noindex.
 
 ## Plan catalogue (placeholder prices from the spec)
 
@@ -91,9 +157,10 @@ founders, investors and LPs can use it, and Stripe, the REST API and webhooks ar
 
 ## Needed from the owner
 
-- Stripe test-mode secret key, webhook secret and price ids (`.env.local`).
-- Claude access: run `ant auth login` locally, or set `ANTHROPIC_API_KEY`.
-- For deployment: Vercel project, Neon database (EU), S3 or R2 bucket (EU), SMTP provider.
+Everything is in docs/DEPLOY.md: legal details, Vercel (Pro for commercial use), Neon
+migrations and the investor directory, an EU storage bucket, an email provider with the
+domain verified, Stripe, a Claude API key, the first reviewer lead, the job runner, and the
+optional Google, Microsoft and HubSpot apps.
 
 ## Not buildable as software (spec items handled outside the app)
 

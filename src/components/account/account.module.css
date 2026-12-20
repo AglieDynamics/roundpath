@@ -1,0 +1,129 @@
+/* Account pages: profile, password, two-factor. Tokens from globals.css. */
+
+.title {
+  font: 700 16px var(--font-display);
+  white-space: nowrap;
+}
+.column {
+  max-width: 760px;
+}
+.form {
+  display: grid;
+  gap: 14px;
+}
+.narrow {
+  max-width: 440px;
+}
+.muted {
+  color: var(--mute);
+  font-size: 14.5px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.copyNote {
+  font-size: 13px;
+  font-weight: 500;
+}
+.copyOk {
+  color: var(--ok);
+}
+.copyError {
+  color: var(--danger);
+}
+
+/* ---------- two-factor ---------- */
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.steps {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.steps > li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  counter-increment: step;
+}
+.steps > li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--zone);
+  border: 1px solid var(--line);
+  font: 700 13px var(--font-display);
+}
+.stepBody {
+  display: grid;
+  gap: 10px;
+}
+.stepBody h3 {
+  font-size: 15.5px;
+  line-height: 28px;
+}
+.scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+/* Authenticator apps scan dark modules on light ground; keep it light in dark mode too. */
+.qr {
+  flex: none;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.qr img {
+  display: block;
+  width: 176px;
+  height: 176px;
+}
+.secretBox {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 220px;
+}
+.secret {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--zone);
+  border: 1px solid var(--line);
+  font: 600 15px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  padding: 14px;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--zone);
+  border: 1px solid var(--line);
+  font: 600 15px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@media (max-width: 420px) {
+  .codes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

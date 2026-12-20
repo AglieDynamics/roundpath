@@ -1,0 +1,3 @@
+DROP INDEX "outreach_external_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "integration_connections_mailbox_idx" ON "integration_connections" USING btree ("workspace_id","user_id") WHERE "integration_connections"."provider" in ('google', 'microsoft');--> statement-breakpoint
+CREATE UNIQUE INDEX "outreach_external_idx" ON "outreach" USING btree ("workspace_id","source","external_id","raise_investor_id");

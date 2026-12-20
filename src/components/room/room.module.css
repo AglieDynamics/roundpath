@@ -1,0 +1,236 @@
+/* Public data room (/room/[slug]). Brand tokens come from globals.css; the frame, bar and
+   stage come from the deck viewer's styles so both public viewers read as one product. */
+
+/* ---------- top bar ---------- */
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.identity b {
+  color: var(--ink);
+  font-weight: 600;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- room ---------- */
+.room {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 40px) var(--gutter) 56px;
+  display: grid;
+  gap: 28px;
+  align-content: start;
+}
+.head {
+  display: grid;
+  gap: 8px;
+}
+.head h1 {
+  font-size: clamp(24px, 3vw, 30px);
+}
+.head p {
+  color: var(--mute);
+  max-width: 64ch;
+}
+.folder {
+  display: grid;
+  gap: 10px;
+}
+.folderHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.folderHead h2 {
+  font-size: 17px;
+}
+.count {
+  font-size: 13px;
+  color: var(--mute);
+}
+.files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+.file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 64px;
+}
+.file + .file {
+  border-top: 1px solid var(--line);
+}
+.fileMain {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.fileMain > :first-child {
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.fileMain a {
+  text-decoration: none;
+}
+.fileMain a:hover {
+  color: var(--acc);
+  text-decoration: underline;
+}
+.meta {
+  font-size: 13px;
+  color: var(--mute);
+}
+.fileActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.off {
+  font-size: 13px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.emptyFolder {
+  padding: 14px 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--mute);
+  font-size: 14px;
+}
+
+/* File type badge: the extension a founder would recognise, tinted by family. */
+.badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font: 700 11px var(--font-text);
+  letter-spacing: 0.04em;
+  color: var(--kind);
+  background: color-mix(in srgb, var(--kind) 10%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--kind) 30%, transparent);
+  --kind: var(--mute);
+}
+.badge[data-kind="pdf"] {
+  --kind: var(--danger);
+}
+.badge[data-kind="spreadsheet"],
+.badge[data-kind="csv"] {
+  --kind: var(--ok);
+}
+.badge[data-kind="document"],
+.badge[data-kind="image"] {
+  --kind: var(--acc);
+}
+.badge[data-kind="presentation"] {
+  --kind: var(--warn);
+}
+
+@media (max-width: 560px) {
+  .file {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .fileActions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .identity span {
+    display: none;
+  }
+}
+
+/* ---------- gate ---------- */
+.gateActions {
+  display: grid;
+  gap: 10px;
+}
+.small {
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.codeInput input {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3em;
+  font-size: 20px;
+  text-align: center;
+}
+
+/* ---------- file viewer ---------- */
+.viewerHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--acc);
+  text-decoration: none;
+}
+.back:hover {
+  background: var(--zone);
+}
+.viewerTitle {
+  min-width: 0;
+  font: 600 15px var(--font-text);
+  letter-spacing: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scroller {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(12px, 3vw, 28px);
+  overscroll-behavior: contain;
+  /* A scrollbar appearing must not change the measured width, or pages would re-render in a loop. */
+  scrollbar-gutter: stable;
+}
+.fitBox {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-height: 100%;
+}
+.fitBox[data-centre="true"] {
+  align-content: center;
+}
+/* Pages and images are drawn on white with the watermark burned into the pixels. */
+.surface canvas {
+  display: block;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+}
